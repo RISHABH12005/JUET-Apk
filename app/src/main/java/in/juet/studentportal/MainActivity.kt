@@ -3,25 +3,8 @@ package `in`.juet.studentportal
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
-import android.webkit.CookieManager
-import android.webkit.WebChromeClient
-import android.webkit.WebSettings
-import android.webkit.WebStorage
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,14 +16,11 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -107,67 +87,37 @@ class PortalViewModel : ViewModel() {
 
 @Composable
 private fun PortalRoot(vm: PortalViewModel = viewModel()) {
-    var portalAuthenticated by remember { mutableStateOf(false) }
-    if (!portalAuthenticated) {
-        StudentPortalScreen(
-            onAuthenticated = {
-                portalAuthenticated = true
-                vm.navigate(PortalTab.Home)
-            },
-            onLoggedOut = { portalAuthenticated = false }
-        )
-    } else {
-        PortalScaffold(vm = vm, onLogout = {
-            portalAuthenticated = false
-            vm.navigate(PortalTab.StudentPortal)
-        })
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val portal = remember(context) { OfficialPortalSession(context) }
+    DisposableEffect(portal) { onDispose { portal.close() } }
+    val tab = vm.selectedTab
+    val page = when (tab) {
+        PortalTab.StudentPortal -> JuetPortalPage.Portal
+        PortalTab.Attendance -> JuetPortalPage.Attendance
+        PortalTab.Results -> JuetPortalPage.Results
+        else -> null
     }
-}
-
-@Composable
-private fun PortalScaffold(vm: PortalViewModel, onLogout: () -> Unit) {
     Scaffold(
         containerColor = Canvas,
         bottomBar = {
             NavigationBar(containerColor = CardBg) {
-                listOf(PortalTab.Home, PortalTab.StudentPortal, PortalTab.Timetable, PortalTab.Notices, PortalTab.Profile).forEach { tab ->
+                listOf(PortalTab.Home, PortalTab.StudentPortal, PortalTab.Attendance, PortalTab.Results, PortalTab.Notices).forEach { item ->
                     NavigationBarItem(
-                        selected = vm.selectedTab == tab,
-                        onClick = { vm.navigate(tab) },
-                        icon = {
-                            val iconScale by animateFloatAsState(
-                                targetValue = if (vm.selectedTab == tab) 1.12f else 1f,
-                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                                label = "navigation_icon_scale"
-                            )
-                            Icon(
-                                tab.icon,
-                                contentDescription = tab.label,
-                                modifier = Modifier.graphicsLayer(scaleX = iconScale, scaleY = iconScale)
-                            )
-                        },
-                        label = { Text(tab.label, maxLines = 1) }
+                        selected = tab == item,
+                        onClick = { vm.navigate(item) },
+                        icon = { Icon(item.icon, contentDescription = null) },
+                        label = { Text(if (item == PortalTab.StudentPortal) "Portal" else item.label, maxLines = 1) }
                     )
                 }
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            AnimatedContent(
-                targetState = vm.selectedTab,
-                transitionSpec = {
-                    (fadeIn(animationSpec = tween(220)) +
-                        slideInVertically(initialOffsetY = { it / 14 }, animationSpec = tween(220))) togetherWith
-                        (fadeOut(animationSpec = tween(140)) +
-                            slideOutVertically(targetOffsetY = { -it / 18 }, animationSpec = tween(140)))
-                },
-                label = "portal_tab_transition"
-            ) { tab ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            if (page != null) {
+                OfficialPortalScreen(session = portal, page = page, onBack = { vm.navigate(PortalTab.Home) })
+            } else {
                 when (tab) {
                     PortalTab.Home -> DashboardScreen(vm)
-                    PortalTab.StudentPortal -> StudentPortalScreen(onAuthenticated = {}, onLoggedOut = onLogout)
-                    PortalTab.Attendance -> AttendanceScreen()
-                    PortalTab.Results -> ResultsScreen()
                     PortalTab.Timetable -> TimetableScreen()
                     PortalTab.Notices -> NoticesScreen()
                     PortalTab.Website -> WebsiteInfoScreen(vm)
@@ -175,6 +125,7 @@ private fun PortalScaffold(vm: PortalViewModel, onLogout: () -> Unit) {
                     PortalTab.Curriculum -> CurriculumScreen(vm)
                     PortalTab.AcademicCalendar -> PdfAcademicCalendarScreen(vm)
                     PortalTab.Profile -> ProfileScreen(vm)
+                    else -> Unit
                 }
             }
         }
@@ -189,513 +140,6 @@ private fun PageHeader(title: String, subtitle: String? = null, trailing: (@Comp
             if (subtitle != null) Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium)
         }
         trailing?.invoke()
-    }
-}
-
-@Composable
-private fun StudentPortalScreen(onAuthenticated: () -> Unit, onLoggedOut: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val portalUrl = "https://studentportal.juet.ac.in/studentportal/"
-    var userId by remember { mutableStateOf("231B26") }
-    var captcha by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var captchaBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-    val loginScope = rememberCoroutineScope()
-    var role by remember { mutableStateOf("Student") }
-    var stage by remember { mutableStateOf("loading") }
-    var status by remember { mutableStateOf("Connecting to the official JUET portal…") }
-    var working by remember { mutableStateOf(false) }
-    var inspectionAttempts by remember { mutableStateOf(0) }
-    val loginFieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = Ink,
-        unfocusedTextColor = Ink,
-        focusedBorderColor = Green,
-        unfocusedBorderColor = Color(0xFF394655),
-        focusedLabelColor = Green,
-        unfocusedLabelColor = Muted,
-        cursorColor = Green
-    )
-
-    // Inspect the top-level page and accessible same-origin frames. Field order is
-    // used only as a fallback for the known JUET layout: User ID, then CAPTCHA.
-    val inspectScript = """
-      (function () {
-        var docs = [document];
-        for (var i = 0; i < window.frames.length; i++) {
-          try {
-            var frameDoc = window.frames[i].document;
-            if (frameDoc && docs.indexOf(frameDoc) < 0) docs.push(frameDoc);
-          } catch (ignored) {}
-        }
-        function visible(e) {
-          if (!e) return false;
-          var r = e.getBoundingClientRect ? e.getBoundingClientRect() : null;
-          return !!(r && r.width > 0 && r.height > 0);
-        }
-        function labelText(e) {
-          var parts = [e.name, e.id, e.placeholder, e.getAttribute('aria-label'), e.title];
-          try {
-            if (e.labels) Array.prototype.forEach.call(e.labels, function (l) { parts.push(l.innerText || l.textContent || ''); });
-          } catch (ignored) {}
-          try {
-            var p = e.closest('label') || e.parentElement;
-            if (p) parts.push(p.innerText || p.textContent || '');
-          } catch (ignored) {}
-          return parts.join(' ').toLowerCase();
-        }
-        var allText = [];
-        var allInputs = [];
-        var allImages = [];
-        var allCanvases = [];
-        var allButtons = [];
-        docs.forEach(function (d) {
-          try { allText.push((d.body && d.body.innerText) || ''); } catch (ignored) {}
-          try { Array.prototype.push.apply(allInputs, Array.prototype.slice.call(d.querySelectorAll('input,textarea'))); } catch (ignored) {}
-          try { Array.prototype.push.apply(allImages, Array.prototype.slice.call(d.images)); } catch (ignored) {}
-          try { Array.prototype.push.apply(allCanvases, Array.prototype.slice.call(d.querySelectorAll('canvas'))); } catch (ignored) {}
-          try { Array.prototype.push.apply(allButtons, Array.prototype.slice.call(d.querySelectorAll('button,input[type=submit],input[type=button],a[role=button]'))); } catch (ignored) {}
-        });
-        var body = allText.join(' ').toLowerCase();
-        var fields = allInputs.filter(visible);
-        var passwordField = fields.some(function (e) { return e.tagName === 'INPUT' && e.type === 'password'; });
-        var editable = fields.filter(function (e) {
-          if (e.tagName === 'TEXTAREA') return true;
-          var t = (e.type || 'text').toLowerCase();
-          return ['text','email','tel','number','search'].indexOf(t) >= 0;
-        });
-        var user = editable.find(function (e) { return /user id|user.?id|roll|enroll|student.?id|login.?id|registration/i.test(labelText(e)); }) || editable[0];
-        var cap = editable.find(function (e) { return /captcha|verification|security code|text as shown/i.test(labelText(e)); }) || editable.find(function (e) { return e !== user; });
-        var loginButton = allButtons.some(function (e) { return /login|log in|sign in|continue/i.test((e.innerText || e.value || e.textContent || '').trim()); });
-        var loginHeading = /sign in to your account|sign in|student\s+parent/.test(body);
-        var loginForm = !passwordField && ((!!user && !!cap && loginButton) || (editable.length >= 2 && loginButton) || (loginHeading && editable.length >= 2));
-        var captchaImages = allImages.filter(function (im) { return visible(im) && im.naturalWidth > 60 && im.naturalHeight > 12; });
-        var captchaImage = captchaImages.find(function (im) {
-          return /captcha|verify|security|validation/i.test((im.src || '') + ' ' + (im.alt || '') + ' ' + (im.id || '') + ' ' + (im.className || ''));
-        }) || captchaImages.find(function (im) {
-          var ratio = im.naturalWidth / Math.max(1, im.naturalHeight);
-          return im.naturalWidth >= 120 && im.naturalHeight <= 130 && ratio >= 1.8;
-        });
-        var captchaData = '';
-        var captchaUrl = '';
-        if (captchaImage) {
-          captchaUrl = captchaImage.currentSrc || captchaImage.src || '';
-          try {
-            var canvas = captchaImage.ownerDocument.createElement('canvas');
-            canvas.width = captchaImage.naturalWidth;
-            canvas.height = captchaImage.naturalHeight;
-            canvas.getContext('2d').drawImage(captchaImage, 0, 0);
-            captchaData = canvas.toDataURL('image/png').split(',')[1] || '';
-          } catch (ignored) {}
-        }
-        if (!captchaData && !captchaImage) {
-          var canvasImage = allCanvases.find(function (c) {
-            var r = c.getBoundingClientRect();
-            return r.width >= 120 && r.height >= 15 && r.height <= 130;
-          });
-          if (canvasImage) {
-            try { captchaData = canvasImage.toDataURL('image/png').split(',')[1] || ''; } catch (ignored) {}
-          }
-        }
-        var unavailable = /bad gateway|temporarily unavailable|error 502|site can.t be reached/.test(body);
-        var signedIn = /log ?out|sign ?out|student dashboard|my profile/.test(body) && !passwordField && !loginForm;
-        var state = unavailable ? 'error' : (passwordField ? 'password' : (loginForm ? 'username' : (signedIn ? 'authenticated' : 'unknown')));
-        return JSON.stringify({
-          state: state,
-          captcha: captchaData,
-          captchaUrl: captchaUrl,
-          inputCount: fields.length,
-          editableCount: editable.length,
-          buttonFound: loginButton,
-          headingFound: loginHeading,
-          bodyLength: body.length
-        });
-      })();
-    """.trimIndent()
-
-    fun inspectPortal(view: WebView?) {
-        if (view == null) return
-        view.evaluateJavascript(inspectScript) { raw ->
-            val payload = runCatching { org.json.JSONTokener(raw).nextValue() as? String }.getOrNull()
-                ?: return@evaluateJavascript
-            val result = runCatching { org.json.JSONObject(payload) }.getOrNull()
-                ?: return@evaluateJavascript
-            when (result.optString("state")) {
-                "error" -> {
-                    stage = "error"
-                    status = "JUET's server is temporarily unavailable. You can retry or open the same portal in your browser."
-                }
-                "username" -> {
-                    stage = "username"
-                    inspectionAttempts = 0
-                    status = "Enter your user ID and the CAPTCHA shown by JUET."
-                    val encoded = result.optString("captcha")
-                    if (encoded.isNotBlank()) {
-                        captchaBitmap = runCatching {
-                            val bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
-                            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        }.getOrNull()
-                    } else {
-                        val imageUrl = result.optString("captchaUrl")
-                        if (imageUrl.startsWith("https://") || imageUrl.startsWith("http://")) {
-                            loginScope.launch {
-                                val downloaded = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        val resolved = java.net.URL(java.net.URL(portalUrl), imageUrl)
-                                        val connection = resolved.openConnection()
-                                        connection.connectTimeout = 10000
-                                        connection.readTimeout = 10000
-                                        connection.setRequestProperty("Referer", portalUrl)
-                                        connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36")
-                                        CookieManager.getInstance().getCookie(resolved.toString())?.let {
-                                            connection.setRequestProperty("Cookie", it)
-                                        }
-                                        connection.getInputStream().use { stream ->
-                                            android.graphics.BitmapFactory.decodeStream(stream)
-                                        }
-                                    }.getOrNull()
-                                }
-                                if (downloaded != null) captchaBitmap = downloaded
-                            }
-                        }
-                    }
-                    if (captchaBitmap == null && inspectionAttempts < 8) {
-                        inspectionAttempts += 1
-                        view.postDelayed({ inspectPortal(view) }, 900)
-                    }
-                }
-                "password" -> {
-                    if (password.isBlank()) {
-                        stage = "password"
-                        status = "Enter your JUET password to continue."
-                    } else {
-                        stage = "loading"
-                        status = "Submitting credentials to the official JUET sign-in form…"
-                        val passwordScript = """
-                          (function () {
-                            var docs=[document];
-                            for(var i=0;i<window.frames.length;i++){try{var d=window.frames[i].document;if(d&&docs.indexOf(d)<0)docs.push(d);}catch(e){}}
-                            var fields=[];var buttons=[];
-                            docs.forEach(function(d){try{Array.prototype.push.apply(fields,Array.prototype.slice.call(d.querySelectorAll('input[type=password]')));Array.prototype.push.apply(buttons,Array.prototype.slice.call(d.querySelectorAll('button,input[type=submit],input[type=button]')));}catch(e){}});
-                            var field=fields.find(function(e){var r=e.getBoundingClientRect();return r.width>0&&r.height>0;})||fields[0];
-                            if(!field)return 'password-field-not-found';
-                            var setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
-                            setter.call(field,PASSWORD_VALUE);
-                            field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));
-                            var button=buttons.find(function(e){return /login|log in|sign in|submit/i.test((e.innerText||e.value||'').trim());});
-                            if(button){button.click();return 'submitted';}
-                            if(field.form){if(field.form.requestSubmit)field.form.requestSubmit();else field.form.submit();return 'submitted';}
-                            return 'submit-control-not-found';
-                          })();
-                        """.trimIndent().replace("PASSWORD_VALUE", org.json.JSONObject.quote(password))
-                        view.evaluateJavascript(passwordScript) { submitted ->
-                            password = ""
-                            if (submitted?.contains("submitted") == true) {
-                                inspectionAttempts = 0
-                                view.postDelayed({ inspectPortal(view) }, 900)
-                            } else {
-                                stage = "fallback"
-                                status = "JUET's password form could not be submitted automatically. Continue on the official portal below."
-                            }
-                        }
-                    }
-                }
-                "authenticated" -> {
-                    CookieManager.getInstance().flush()
-                    onAuthenticated()
-                }
-                else -> {
-                    inspectionAttempts += 1
-                    if (inspectionAttempts < 16) {
-                        view.postDelayed({ inspectPortal(view) }, 1000)
-                    } else {
-                        // Do not hide a page just because DOM inspection cannot identify it.
-                        // Keep the official JUET WebView visible so users can use its own login form.
-                        stage = "fallback"
-                        status = if (result.optInt("bodyLength", 0) == 0) {
-                            "The page detector could not read JUET's content. The official portal is still open below; if it remains blank, use Refresh or open it in your browser."
-                        } else {
-                            "The official JUET page is open below. Complete sign-in directly on the portal."
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    val webView = remember {
-        WebView(context).apply {
-            setBackgroundColor(android.graphics.Color.WHITE)
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.loadsImagesAutomatically = true
-            settings.javaScriptCanOpenWindowsAutomatically = true
-            settings.useWideViewPort = true
-            settings.loadWithOverviewMode = true
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            // Keep Android System WebView's standard user agent; do not disguise it as Chrome.
-            CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            webChromeClient = object : WebChromeClient() {
-                override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                    if (newProgress == 100) view?.postDelayed({ inspectPortal(view) }, 350)
-                }
-            }
-            webViewClient = object : WebViewClient() {
-                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                    stage = "loading"
-                    inspectionAttempts = 0
-                    status = "Loading JUET sign-in…"
-                }
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    CookieManager.getInstance().flush()
-                    view?.postDelayed({ inspectPortal(view) }, 600)
-                }
-                override fun onReceivedError(view: WebView?, request: android.webkit.WebResourceRequest?, error: android.webkit.WebResourceError?) {
-                    if (request?.isForMainFrame == true) {
-                        stage = "error"
-                        status = error?.description?.toString() ?: "Could not connect to JUET."
-                    }
-                }
-                override fun onReceivedHttpError(view: WebView?, request: android.webkit.WebResourceRequest?, response: android.webkit.WebResourceResponse?) {
-                    if (request?.isForMainFrame == true && (response?.statusCode ?: 200) >= 400) {
-                        stage = "error"
-                        status = "JUET server returned an HTTP error."
-                    }
-                }
-            }
-            loadUrl(portalUrl)
-        }
-    }
-
-    fun submitUsernameAndCaptcha() {
-        working = true
-        status = "Sending your entries to JUET…"
-        val submitScript = """
-          (function () {
-            var docs = [document];
-            for (var i = 0; i < window.frames.length; i++) {
-              try {
-                var fd = window.frames[i].document;
-                if (fd && docs.indexOf(fd) < 0) docs.push(fd);
-              } catch (ignored) {}
-            }
-            function visible(e) {
-              var r = e && e.getBoundingClientRect ? e.getBoundingClientRect() : null;
-              return !!(r && r.width > 0 && r.height > 0);
-            }
-            function labelText(e) {
-              var p = [e.name,e.id,e.placeholder,e.getAttribute('aria-label'),e.title];
-              try { if (e.labels) Array.prototype.forEach.call(e.labels,function(l){p.push(l.innerText||l.textContent||'');}); } catch (ignored) {}
-              try { var l=e.closest('label')||e.parentElement;if(l)p.push(l.innerText||l.textContent||''); } catch (ignored) {}
-              return p.join(' ').toLowerCase();
-            }
-            var fields=[];
-            var buttons=[];
-            docs.forEach(function(d){
-              try { Array.prototype.push.apply(fields,Array.prototype.slice.call(d.querySelectorAll('input,textarea')).filter(visible)); } catch (ignored) {}
-              try { Array.prototype.push.apply(buttons,Array.prototype.slice.call(d.querySelectorAll('button,input[type=submit],input[type=button],a[role=button]'))); } catch (ignored) {}
-            });
-            var editable=fields.filter(function(e){
-              if(e.tagName==='TEXTAREA')return true;
-              return ['text','email','tel','number','search',''].indexOf((e.type||'text').toLowerCase())>=0;
-            });
-            var user=editable.find(function(e){return /user id|user.?id|roll|enroll|student.?id|login.?id|registration/i.test(labelText(e));})||editable[0];
-            var cap=editable.find(function(e){return /captcha|verification|security code|text as shown/i.test(labelText(e));})||editable.find(function(e){return e!==user;});
-            var radios=[];
-            docs.forEach(function(d){try{Array.prototype.push.apply(radios,Array.prototype.slice.call(d.querySelectorAll('input[type=radio]')));}catch(ignored){}});
-            var chosen=radios.find(function(e){
-              var text=(e.parentElement&&(e.parentElement.innerText||e.parentElement.textContent))||e.value||'';
-              try { if(e.labels)Array.prototype.forEach.call(e.labels,function(l){text+=' '+(l.innerText||l.textContent||'');}); } catch(ignored){}
-              return new RegExp(ROLE,'i').test(text);
-            });
-            function setValue(e,v){
-              if(!e)return false;
-              var proto=Object.getPrototypeOf(e),desc=Object.getOwnPropertyDescriptor(proto,'value');
-              if(desc&&desc.set)desc.set.call(e,v);else e.value=v;
-              e.dispatchEvent(new Event('input',{bubbles:true}));
-              e.dispatchEvent(new Event('change',{bubbles:true}));
-              return true;
-            }
-            if(chosen&&!chosen.checked)chosen.click();
-            var ok=setValue(user,USER_VALUE)&&setValue(cap,CAPTCHA_VALUE);
-            var button=buttons.find(function(e){return /login|log in|sign in|continue/i.test((e.innerText||e.value||e.textContent||'').trim());});
-            if(ok&&button){button.click();return 'submitted';}
-            if(ok&&user.form){if(user.form.requestSubmit)user.form.requestSubmit();else user.form.submit();return 'submitted';}
-            return 'fields-not-found';
-          })();
-        """.trimIndent()
-            .replace("ROLE", org.json.JSONObject.quote(role))
-            .replace("USER_VALUE", org.json.JSONObject.quote(userId))
-            .replace("CAPTCHA_VALUE", org.json.JSONObject.quote(captcha))
-        webView.evaluateJavascript(submitScript) { result ->
-            working = false
-            if (result?.contains("submitted") == true) {
-                stage = "loading"
-                inspectionAttempts = 0
-                status = "JUET is validating your user ID and CAPTCHA…"
-                webView.postDelayed({ inspectPortal(webView) }, 700)
-            } else {
-                stage = "fallback"
-                status = "The page fields differed from the native form. The official JUET page is open below; complete the CAPTCHA there."
-            }
-        }
-    }
-
-    BackHandler(enabled = (stage == "password" || stage == "fallback") && webView.canGoBack()) {
-        webView.goBack()
-    }
-
-    Column(
-        Modifier.fillMaxSize()
-            .windowInsetsPadding(WindowInsets.systemBars)
-            .background(Color(0xFFF7F8FA))
-    ) {
-        Row(
-            Modifier.fillMaxWidth().background(Canvas).padding(horizontal = 18.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(id = R.drawable.juet_logo_new),
-                contentDescription = "JUET university logo",
-                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)),
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("JUET", color = Ink, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-                Text("Official university sign-in", color = Muted, style = MaterialTheme.typography.bodySmall)
-            }
-            IconButton(onClick = { stage = "loading"; inspectionAttempts = 0; webView.reload() }) {
-                Icon(Icons.Default.Refresh, "Refresh", tint = Ink)
-            }
-            IconButton(onClick = {
-                CookieManager.getInstance().removeAllCookies {
-                    CookieManager.getInstance().flush()
-                    WebStorage.getInstance().deleteAllData()
-                    webView.clearHistory()
-                    webView.clearCache(true)
-                    onLoggedOut()
-                    captcha = ""
-                    captchaBitmap = null
-                    stage = "loading"
-                    inspectionAttempts = 0
-                    webView.loadUrl(portalUrl)
-                }
-            }) { Icon(Icons.Default.Logout, "Log out", tint = Orange) }
-        }
-
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            AndroidView(
-                factory = { webView },
-                modifier = Modifier.fillMaxSize().alpha(1f)
-            )
-            when (stage) {
-                "username" -> Column(
-                    Modifier.fillMaxSize().background(Canvas)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 28.dp, vertical = 26.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Spacer(Modifier.height(6.dp))
-                    Text("SIGN IN TO YOUR ACCOUNT", color = Ink, style = MaterialTheme.typography.titleLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = role == "Student", onClick = { role = "Student" })
-                            Text("Student", color = Ink)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = role == "Parent", onClick = { role = "Parent" })
-                            Text("Parent", color = Ink)
-                        }
-                    }
-                    OutlinedTextField(
-                        userId, { userId = it },
-                        label = { Text("USER ID*") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        colors = loginFieldColors
-                    )
-                    if (captchaBitmap != null) {
-                        androidx.compose.foundation.Image(
-                            bitmap = captchaBitmap!!.asImageBitmap(),
-                            contentDescription = "CAPTCHA supplied by JUET",
-                            modifier = Modifier.fillMaxWidth().height(78.dp),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
-                        )
-                    } else {
-                        Text("Fetching CAPTCHA from JUET…", color = Muted)
-                    }
-                    OutlinedTextField(
-                        captcha, { captcha = it },
-                        label = { Text("CAPTCHA *") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        colors = loginFieldColors
-                    )
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("PASSWORD *") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
-                        colors = loginFieldColors
-                    )
-                    Button(
-                        onClick = { submitUsernameAndCaptcha() },
-                        enabled = !working && userId.isNotBlank() && captcha.isNotBlank() && password.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth().height(52.dp)
-                    ) { Text(if (working) "PLEASE WAIT…" else "LOGIN") }
-                    Text(status, color = Muted, style = MaterialTheme.typography.bodySmall)
-                    Text(
-                        "Your credentials are submitted to JUET's own sign-in form. CAPTCHA must be entered manually.",
-                        color = Muted,
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text("Powered by JIL Information Technology Ltd.", color = Muted, style = MaterialTheme.typography.labelSmall)
-                }
-                "loading" -> Column(
-                    Modifier.fillMaxSize().background(Canvas),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    CircularProgressIndicator(color = Green)
-                    Spacer(Modifier.height(12.dp))
-                    Text(status, color = Ink)
-                }
-                "error" -> Column(
-                    Modifier.fillMaxSize().background(Canvas).padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(Icons.Default.CloudOff, contentDescription = null, tint = Color(0xFF526171), modifier = Modifier.size(48.dp))
-                    Spacer(Modifier.height(12.dp))
-                    Text("JUET portal could not load", color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(status, color = Muted)
-                    Spacer(Modifier.height(16.dp))
-                    Button(onClick = { stage = "loading"; inspectionAttempts = 0; webView.loadUrl(portalUrl) }) { Text("Retry portal") }
-                    TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portalUrl))) }) {
-                        Text("Open in Chrome / browser")
-                    }
-                }
-                "fallback" -> Surface(
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
-                    color = Color(0xEE0B1016),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text(
-                        status,
-                        modifier = Modifier.padding(14.dp),
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -757,8 +201,14 @@ private fun DashboardScreen(vm: PortalViewModel) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(service, color = Ink, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            IconButton(onClick = { vm.navigate(PortalTab.StudentPortal) }) {
-                                Icon(Icons.Default.OpenInBrowser, contentDescription = "Open official portal", tint = Green)
+                            IconButton(onClick = {
+                                vm.navigate(when (service) {
+                                    "My Class Attendance by Student" -> PortalTab.Attendance
+                                    "Student\u0027s Result" -> PortalTab.Results
+                                    else -> PortalTab.StudentPortal
+                                })
+                            }) {
+                                Icon(Icons.Default.OpenInBrowser, contentDescription = "Open $service in JUET", tint = Green)
                             }
                         }
                     }
@@ -774,6 +224,8 @@ private fun DashboardScreen(vm: PortalViewModel) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Public university resources", color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     OutlinedButton(onClick = { vm.navigate(PortalTab.Notices) }, modifier = Modifier.fillMaxWidth()) { Text("Announcements and notices") }
+                    OutlinedButton(onClick = { vm.navigate(PortalTab.PdfTimetable) }, modifier = Modifier.fillMaxWidth()) { Text("Published timetable") }
+                    OutlinedButton(onClick = { vm.navigate(PortalTab.Profile) }, modifier = Modifier.fillMaxWidth()) { Text("Student account") }
                     OutlinedButton(onClick = { vm.navigate(PortalTab.Website) }, modifier = Modifier.fillMaxWidth()) { Text("Official JUET website and contacts") }
                     OutlinedButton(onClick = { vm.navigate(PortalTab.AcademicCalendar) }, modifier = Modifier.fillMaxWidth()) { Text("Academic calendar") }
                 }
@@ -873,20 +325,6 @@ private fun OfficialRecordNotice(title: String, message: String) {
     }
 }
 
-@Composable
-private fun AttendanceScreen() {
-    OfficialRecordNotice(
-        title = "Attendance",
-        message = "Your attendance is personal university data. Open the official JUET portal and select “My Class Attendance by Student” to view the live record."
-    )
-}
-@Composable
-private fun ResultsScreen() {
-    OfficialRecordNotice(
-        title = "Results & grade card",
-        message = "Marks and grades are not stored in this app. Sign in to JUET and open “Student's Result” or “Student Grade Card” to view the official record."
-    )
-}
 @Composable
 private fun TimetableScreen() {
     OfficialRecordNotice(
