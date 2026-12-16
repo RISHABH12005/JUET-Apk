@@ -142,10 +142,9 @@ internal fun GmailConnectScreen(mail: MobileGmailState) {
                 .onFailure { mail.finish("Google could not authorize this app. Check its OAuth configuration.") }
         }
     }
-    fun authorize(slot: Int) {
-        if (!mail.start(slot)) return
+    fun authorizeAccount(email: String) {
         val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(MAIL_SCOPE)))
-        mail.accounts[slot]?.let { request.setAccount(android.accounts.Account(it, "com.google")) }
+            .setAccount(android.accounts.Account(email, "com.google"))
         client.authorize(request.build()).addOnSuccessListener { result ->
             if (result.hasResolution()) {
                 val intent = result.pendingIntent
@@ -156,6 +155,28 @@ internal fun GmailConnectScreen(mail: MobileGmailState) {
         }.addOnFailureListener {
             mail.finish("Google authorization failed. This APK must be registered with Google; your university may also restrict access.")
         }.addOnCanceledListener { mail.finish("Google authorization cancelled.") }
+    }
+
+    val choose = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val slot = mail.pending
+        val email = result.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME)
+        if (result.resultCode != Activity.RESULT_OK || email.isNullOrBlank() || slot == null) {
+            mail.finish("Google account selection cancelled.")
+        } else if (slot == 0 && !email.endsWith("@juetguna.in", ignoreCase = true)) {
+            mail.finish("Choose your JUET Google account.")
+        } else if (slot == 1 && !email.endsWith("@gmail.com", ignoreCase = true)) {
+            mail.finish("Choose your personal Gmail account.")
+        } else authorizeAccount(email)
+    }
+    fun authorize(slot: Int) {
+        if (!mail.start(slot)) return
+        val existing = mail.accounts[slot]
+        if (existing != null) authorizeAccount(existing)
+        else runCatching {
+            choose.launch(android.accounts.AccountManager.newChooseAccountIntent(
+                null, null, arrayOf("com.google"), null, null, null, null
+            ))
+        }.onFailure { mail.finish("Could not open Android’s Google account chooser.") }
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

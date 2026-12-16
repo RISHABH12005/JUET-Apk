@@ -119,6 +119,7 @@ private fun PortalRoot(sharedJob: String?, clearSharedJob: () -> Unit) {
                     NavigationBarItem(
                         selected = section == destination,
                         onClick = { section = destination },
+                        enabled = mail.pending == null || destination == AppSection.Gmail,
                         icon = { Icon(destination.icon, contentDescription = null) },
                         label = { Text(destination.label, maxLines = 1) }
                     )
