@@ -108,13 +108,9 @@ private enum class AppSection(val label: String, val icon: ImageVector) {
 
 @Composable
 private fun PortalRoot(sharedJob: String?, clearSharedJob: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val portal = remember(context) { OfficialPortalSession(context) }
-    DisposableEffect(portal) { onDispose { portal.close() } }
     var section by rememberSaveable { mutableStateOf(AppSection.Student) }
-    var studentPage by rememberSaveable { mutableStateOf(JuetPortalPage.Portal) }
+    val mail: MobileGmailState = viewModel()
     LaunchedEffect(sharedJob) { if (sharedJob != null) section = AppSection.Jobs }
-    LaunchedEffect(portal.inStudentArea) { if (!portal.inStudentArea) studentPage = JuetPortalPage.Portal }
     Scaffold(
         containerColor = Canvas,
         bottomBar = {
@@ -132,24 +128,10 @@ private fun PortalRoot(sharedJob: String?, clearSharedJob: () -> Unit) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (section) {
-                AppSection.Student -> Column(Modifier.fillMaxSize()) {
-                    if (portal.inStudentArea) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            JuetPortalPage.entries.forEach { page ->
-                                FilterChip(selected = studentPage == page, onClick = { studentPage = page },
-                                    label = { Text(if (page == JuetPortalPage.Portal) "Student portal" else page.title) })
-                            }
-                        }
-                    }
-                    Box(Modifier.weight(1f)) {
-                        OfficialPortalScreen(session = portal,
-                            page = if (portal.inStudentArea) studentPage else JuetPortalPage.Portal,
-                            onBack = { studentPage = JuetPortalPage.Portal })
-                    }
-                }
+                AppSection.Student -> StudentPreviewScreen()
                 AppSection.Portal -> UniversityUpdatesScreen()
-                AppSection.Gmail -> GmailSetupScreen()
-                AppSection.Jobs -> JobAlertsScreen(sharedText = sharedJob, onHandled = clearSharedJob)
+                AppSection.Gmail -> GmailConnectScreen(mail)
+                AppSection.Jobs -> JobAlertsScreen(sharedText = sharedJob, onHandled = clearSharedJob, suggestions = mail.messages.flatten())
             }
         }
     }

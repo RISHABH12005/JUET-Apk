@@ -1,0 +1,5 @@
+# Gmail authorization for JUET-Apk
+1. In your Google Cloud project, enable Gmail API and configure Google Auth Platform (External for both campus and personal accounts). In testing mode add both mailbox owners as test users. A managed JUET account can still block app consent.
+2. Create an Android OAuth client with package `in.juet.studentportal` and SHA-1 of the certificate actually used to sign the installed APK (get with `apksigner verify --print-certs app-debug.apk`). Use a stable authorized signing key; GitHub debug builds may use a different certificate each run. Do not commit a signing key or client secret.
+3. On the phone, use Google Play Services and separately approve each account. Gmail uses the Google read-only scope; publishing for other students may require restricted-scope Google verification. The app requests recent inbox metadata only, reads no body, never asks for a Google password, and does not persist tokens or the inbox.
+4. Job Alerts offers potential matches based on Gmail subjects and lets the user save them locally. WhatsApp remains opt-in via Android Share or paste. Push notifications and background Gmail sync are not configured.

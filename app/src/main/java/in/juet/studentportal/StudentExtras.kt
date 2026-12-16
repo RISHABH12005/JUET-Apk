@@ -15,28 +15,7 @@ import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 
 @Composable
-internal fun GmailSetupScreen() {
-    val context = LocalContext.current
-    var error by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Gmail", style = MaterialTheme.typography.headlineMedium)
-        Text("JUET and personal Gmail", style = MaterialTheme.typography.titleLarge)
-        Text("Automatic Gmail sync is not connected in this build. It needs Google authorization configured for this app and your consent for each mailbox. No account addresses are built into the app.")
-        Button(onClick = {
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mail.google.com/mail/")))
-                error = false
-            } catch (_: ActivityNotFoundException) {
-                error = true
-            }
-        }) { Text("Open Gmail") }
-        if (error) Text("No browser or Gmail app was found.", color = MaterialTheme.colorScheme.error)
-        Text("Open Gmail to sign in with your own account. This app does not receive your Google password or mailbox data.")
-    }
-}
-
-@Composable
-internal fun JobAlertsScreen(sharedText: String?, onHandled: () -> Unit) {
+internal fun JobAlertsScreen(sharedText: String?, onHandled: () -> Unit, suggestions: List<MailRow> = emptyList()) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("juet_saved_jobs", android.content.Context.MODE_PRIVATE) }
     var posts by remember(prefs) {
@@ -74,6 +53,21 @@ internal fun JobAlertsScreen(sharedText: String?, onHandled: () -> Unit) {
                 TextButton(onClick = { draft = ""; status = null; onHandled() }) { Text("Clear") }
             }
             status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        }
+        if (suggestions.any { looksLikeJob(it.subject) }) {
+            item { Text("Possible job posts from Gmail", style = MaterialTheme.typography.titleLarge) }
+            itemsIndexed(suggestions.filter { looksLikeJob(it.subject) }.distinctBy { it.subject to it.from }.take(20)) { _, result ->
+                ElevatedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(result.subject)
+                        Text(result.from, style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = {
+                            val entry = "${result.subject}\n${result.from}"
+                            if (entry !in posts) update(listOf(entry) + posts)
+                        }) { Text("Save alert") }
+                    }
+                }
+            }
         }
         item { Text("Saved job posts", style = MaterialTheme.typography.titleLarge) }
         if (posts.isEmpty()) item { Text("No job posts saved yet.") }
