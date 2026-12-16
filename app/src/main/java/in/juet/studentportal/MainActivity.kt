@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,12 +44,25 @@ private val Muted = Color(0xFFA0AEC0)
 private val Orange = Color(0xFFF3B45E)
 
 class MainActivity : ComponentActivity() {
+    private var sharedJob by mutableStateOf<String?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = android.graphics.Color.rgb(11, 16, 22)
         window.navigationBarColor = android.graphics.Color.rgb(11, 16, 22)
-        setContent { PortalTheme { PortalRoot() } }
+        if (savedInstanceState == null) receiveShare(intent)
+        setContent { PortalTheme { PortalRoot(sharedJob = sharedJob, clearSharedJob = { sharedJob = null }) } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receiveShare(intent)
+    }
+
+    private fun receiveShare(intent: Intent) {
+        if (intent.action != Intent.ACTION_SEND || intent.type != "text/plain") return
+        sharedJob = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim()
+            ?.take(6000)?.takeIf { it.isNotBlank() }
     }
 }
 
@@ -85,48 +99,57 @@ class PortalViewModel : ViewModel() {
     fun navigate(tab: PortalTab) { selectedTab = tab }
 }
 
+private enum class AppSection(val label: String, val icon: ImageVector) {
+    Student("Student", Icons.Default.School),
+    Portal("Portal", Icons.Default.Language),
+    Gmail("Gmail", Icons.Default.Email),
+    Jobs("Job Alerts", Icons.Default.Notifications)
+}
+
 @Composable
-private fun PortalRoot(vm: PortalViewModel = viewModel()) {
+private fun PortalRoot(sharedJob: String?, clearSharedJob: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val portal = remember(context) { OfficialPortalSession(context) }
     DisposableEffect(portal) { onDispose { portal.close() } }
-    val tab = if (portal.inStudentArea) vm.selectedTab else PortalTab.StudentPortal
-    val page = when (tab) {
-        PortalTab.StudentPortal -> JuetPortalPage.Portal
-        PortalTab.Attendance -> JuetPortalPage.Attendance
-        PortalTab.Results -> JuetPortalPage.Results
-        else -> null
-    }
+    var section by rememberSaveable { mutableStateOf(AppSection.Student) }
+    var studentPage by rememberSaveable { mutableStateOf(JuetPortalPage.Portal) }
+    LaunchedEffect(sharedJob) { if (sharedJob != null) section = AppSection.Jobs }
+    LaunchedEffect(portal.inStudentArea) { if (!portal.inStudentArea) studentPage = JuetPortalPage.Portal }
     Scaffold(
         containerColor = Canvas,
         bottomBar = {
-            if (portal.inStudentArea) NavigationBar(containerColor = CardBg) {
-                listOf(PortalTab.Home, PortalTab.StudentPortal, PortalTab.Attendance, PortalTab.Results, PortalTab.Notices).forEach { item ->
+            NavigationBar(containerColor = CardBg) {
+                AppSection.entries.forEach { destination ->
                     NavigationBarItem(
-                        selected = tab == item,
-                        onClick = { vm.navigate(item) },
-                        icon = { Icon(item.icon, contentDescription = null) },
-                        label = { Text(if (item == PortalTab.StudentPortal) "Portal" else item.label, maxLines = 1) }
+                        selected = section == destination,
+                        onClick = { section = destination },
+                        icon = { Icon(destination.icon, contentDescription = null) },
+                        label = { Text(destination.label, maxLines = 1) }
                     )
                 }
             }
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            if (page != null) {
-                OfficialPortalScreen(session = portal, page = page, onBack = { if (portal.inStudentArea) vm.navigate(PortalTab.Home) })
-            } else {
-                when (tab) {
-                    PortalTab.Home -> DashboardScreen(vm)
-                    PortalTab.Timetable -> TimetableScreen()
-                    PortalTab.Notices -> NoticesScreen()
-                    PortalTab.Website -> WebsiteInfoScreen(vm)
-                    PortalTab.PdfTimetable -> PdfTimetableScreen(vm)
-                    PortalTab.Curriculum -> CurriculumScreen(vm)
-                    PortalTab.AcademicCalendar -> PdfAcademicCalendarScreen(vm)
-                    PortalTab.Profile -> ProfileScreen(vm)
-                    else -> Unit
+            when (section) {
+                AppSection.Student -> Column(Modifier.fillMaxSize()) {
+                    if (portal.inStudentArea) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            JuetPortalPage.entries.forEach { page ->
+                                FilterChip(selected = studentPage == page, onClick = { studentPage = page },
+                                    label = { Text(if (page == JuetPortalPage.Portal) "Student portal" else page.title) })
+                            }
+                        }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        OfficialPortalScreen(session = portal,
+                            page = if (portal.inStudentArea) studentPage else JuetPortalPage.Portal,
+                            onBack = { studentPage = JuetPortalPage.Portal })
+                    }
                 }
+                AppSection.Portal -> UniversityUpdatesScreen()
+                AppSection.Gmail -> GmailSetupScreen()
+                AppSection.Jobs -> JobAlertsScreen(sharedText = sharedJob, onHandled = clearSharedJob)
             }
         }
     }
