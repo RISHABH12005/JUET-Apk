@@ -192,7 +192,7 @@ internal class OfficialPortalSession(private val context: Context) {
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, failure: WebResourceError) {
-                if (request.isForMainFrame) error = "Couldn’t load the JUET portal. Try again or open it in your browser."
+                if (request.isForMainFrame) error = "JUET didn’t load (WebView code ${failure.errorCode}). Check your connection, then retry."
             }
 
             override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
@@ -228,25 +228,39 @@ internal fun OfficialPortalScreen(session: OfficialPortalSession, page: JuetPort
         if (session.progress in 1..99) {
             LinearProgressIndicator(progress = { session.progress / 100f }, modifier = Modifier.fillMaxWidth())
         }
-        if (!session.ready && session.error == null) {
-            Text("Loading the official JUET portal…", style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-        }
-        if (session.ready && session.pending != null && session.error == null) {
+         if (session.ready && session.pending != null && session.error == null) {
             Text("Sign in on the JUET page below to open ${page.title.lowercase()}.",
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         }
-        session.error?.let { message ->
-            Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-        }
-        AndroidView(
-            factory = {
-                session.view.also {
-                    (it.parent as? ViewGroup)?.removeView(it)
-                    session.startIfNeeded()
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            AndroidView(
+                factory = {
+                    session.view.also {
+                        (it.parent as? ViewGroup)?.removeView(it)
+                        session.startIfNeeded()
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+            if (!session.ready || session.error != null) {
+                Surface(modifier = Modifier.matchParentSize(), color = MaterialTheme.colorScheme.surface) {
+                    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            val failure = session.error
+                            if (failure == null) {
+                                CircularProgressIndicator()
+                                Text("Loading official JUET sign-in")
+                                Text("Your sign-in details stay on JUET’s website.", style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                Text(failure, color = MaterialTheme.colorScheme.error)
+                                Button(onClick = session::reload) { Text("Retry in app") }
+                                TextButton(onClick = session::openInBrowser) { Text("Open official portal in browser") }
+                            }
+                        }
+                    }
                 }
-            },
-            modifier = Modifier.fillMaxWidth().weight(1f)
-        )
+            }
+        }
     }
 }
