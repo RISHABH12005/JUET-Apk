@@ -80,7 +80,7 @@ enum class PortalTab(val label: String, val icon: ImageVector) {
 }
 
 class PortalViewModel : ViewModel() {
-    var selectedTab by mutableStateOf(PortalTab.Home)
+    var selectedTab by mutableStateOf(PortalTab.StudentPortal)
         private set
     fun navigate(tab: PortalTab) { selectedTab = tab }
 }
@@ -90,7 +90,7 @@ private fun PortalRoot(vm: PortalViewModel = viewModel()) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val portal = remember(context) { OfficialPortalSession(context) }
     DisposableEffect(portal) { onDispose { portal.close() } }
-    val tab = vm.selectedTab
+    val tab = if (portal.inStudentArea) vm.selectedTab else PortalTab.StudentPortal
     val page = when (tab) {
         PortalTab.StudentPortal -> JuetPortalPage.Portal
         PortalTab.Attendance -> JuetPortalPage.Attendance
@@ -100,7 +100,7 @@ private fun PortalRoot(vm: PortalViewModel = viewModel()) {
     Scaffold(
         containerColor = Canvas,
         bottomBar = {
-            NavigationBar(containerColor = CardBg) {
+            if (portal.inStudentArea) NavigationBar(containerColor = CardBg) {
                 listOf(PortalTab.Home, PortalTab.StudentPortal, PortalTab.Attendance, PortalTab.Results, PortalTab.Notices).forEach { item ->
                     NavigationBarItem(
                         selected = tab == item,
@@ -114,7 +114,7 @@ private fun PortalRoot(vm: PortalViewModel = viewModel()) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (page != null) {
-                OfficialPortalScreen(session = portal, page = page, onBack = { vm.navigate(PortalTab.Home) })
+                OfficialPortalScreen(session = portal, page = page, onBack = { if (portal.inStudentArea) vm.navigate(PortalTab.Home) })
             } else {
                 when (tab) {
                     PortalTab.Home -> DashboardScreen(vm)
