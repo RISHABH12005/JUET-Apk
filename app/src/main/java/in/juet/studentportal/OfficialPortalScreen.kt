@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.delay
 
 private const val PORTAL_HOST = "studentportal.juet.ac.in"
 private const val PORTAL_URL = "https://studentportal.juet.ac.in/studentportal/#/"
@@ -38,22 +39,77 @@ internal class OfficialPortalSession(private val context: Context) {
     var pending by mutableStateOf<JuetPortalPage?>(null)
         private set
 
+    var inStudentArea by mutableStateOf(false)
+        private set
+    var ready by mutableStateOf(false)
+        private set
+    var loadAttempt by mutableIntStateOf(0)
+        private set
+    private var started = false
+
     private val viewHolder = lazy(LazyThreadSafetyMode.NONE) { makeView() }
     val view get() = viewHolder.value
 
     fun show(page: JuetPortalPage) {
         val web = view
         pending = page.takeIf { it.fragment != null }
-        if (web.url == null) {
-            web.loadUrl(PORTAL_URL)
-        } else {
-            followPending(web, web.url)
-        }
+        if (started) followPending(web, web.url)
+    }
+
+    fun startIfNeeded() {
+        if (started) return
+        started = true
+        beginLoad()
+        view.loadUrl(PORTAL_URL)
     }
 
     fun reload() {
+        started = true
+        val currentUrl = view.url
+        beginLoad()
+        view.stopLoading()
+        if (readyToReload(currentUrl)) view.reload() else view.loadUrl(PORTAL_URL)
+    }
+
+    private fun readyToReload(url: String?): Boolean = url?.let { isPortal(Uri.parse(it)) } == true
+
+    private fun beginLoad() {
+        ready = false
         error = null
-        if (view.url == null) view.loadUrl(PORTAL_URL) else view.reload()
+        progress = 0
+        loadAttempt++
+    }
+
+    // Look only for a rendered page, not credentials, records, or session data.
+    fun checkVisiblePage() {
+        val web = view
+        val url = web.url ?: return
+        if (!readyToReload(url) || error != null || progress < 100) return
+        web.evaluateJavascript(
+            "(function(){return !!(document.body && document.body.getBoundingClientRect().height > 0 && document.body.innerText.trim().length > 20)})()"
+        ) { result ->
+            if (result == "true" && web.url == url && error == null) {
+                ready = true
+                observeLocation(web, url)
+            }
+        }
+    }
+
+    fun timeoutIfBlank(attempt: Int) {
+        if (!ready && error == null && attempt == loadAttempt) {
+            error = "JUET didn’t display a page. Tap Retry to load it here, or choose Open in browser."
+        }
+    }
+
+    private fun observeLocation(web: WebView, url: String?) {
+        val uri = url?.let(Uri::parse) ?: return
+        val fragment = uri.fragment.orEmpty().substringBefore('?')
+        if (!isPortal(uri) || fragment == "/pwdlogin" || fragment == "/" || fragment.isEmpty()) {
+            inStudentArea = false
+        } else if (ready && (fragment == "/student" || fragment.startsWith("/student/"))) {
+            inStudentArea = true
+            followPending(web, url)
+        }
     }
 
     fun openInBrowser() {
@@ -117,17 +173,22 @@ internal class OfficialPortalSession(private val context: Context) {
                     error = null
                     return false
                 }
-                if (request.hasGesture()) openExternal(uri)
-                else error = "This sign-in step needs a browser. Use Open in browser to continue."
+                error = "JUET linked to a page outside the in-app portal. Use Open in browser to continue."
                 return true
             }
 
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                followPending(view, url)
+                observeLocation(view, url)
+            }
+
+            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                beginLoad()
+                observeLocation(view, url)
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
-                followPending(view, url)
+                observeLocation(view, url)
+                checkVisiblePage()
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, failure: WebResourceError) {
@@ -144,20 +205,34 @@ internal class OfficialPortalSession(private val context: Context) {
 @Composable
 internal fun OfficialPortalScreen(session: OfficialPortalSession, page: JuetPortalPage, onBack: () -> Unit) {
     LaunchedEffect(session, page) { session.show(page) }
+    val attempt = session.loadAttempt
+    LaunchedEffect(session, attempt) {
+        if (attempt == 0) return@LaunchedEffect
+        repeat(22) {
+            if (session.ready || session.error != null) return@LaunchedEffect
+            session.checkVisiblePage()
+            delay(800)
+        }
+        session.timeoutIfBlank(attempt)
+    }
     BackHandler {
         if (session.view.canGoBack()) session.view.goBack() else onBack()
     }
     Column(Modifier.fillMaxSize()) {
-        Text(page.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        Text(if (session.inStudentArea) page.title else "Sign in to JUET", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { if (session.view.canGoBack()) session.view.goBack() else onBack() }) { Text("Back") }
-            TextButton(onClick = session::reload) { Text("Reload") }
+            TextButton(onClick = session::reload) { Text(if (session.error == null) "Reload" else "Retry") }
             TextButton(onClick = session::openInBrowser) { Text("Open in browser") }
         }
         if (session.progress in 1..99) {
             LinearProgressIndicator(progress = { session.progress / 100f }, modifier = Modifier.fillMaxWidth())
         }
-        if (session.pending != null && session.error == null) {
+        if (!session.ready && session.error == null) {
+            Text("Loading the official JUET portal…", style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        }
+        if (session.ready && session.pending != null && session.error == null) {
             Text("Sign in on the JUET page below to open ${page.title.lowercase()}.",
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         }
@@ -166,7 +241,10 @@ internal fun OfficialPortalScreen(session: OfficialPortalSession, page: JuetPort
         }
         AndroidView(
             factory = {
-                session.view.also { (it.parent as? ViewGroup)?.removeView(it) }
+                session.view.also {
+                    (it.parent as? ViewGroup)?.removeView(it)
+                    session.startIfNeeded()
+                }
             },
             modifier = Modifier.fillMaxWidth().weight(1f)
         )
