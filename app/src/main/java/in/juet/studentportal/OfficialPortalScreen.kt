@@ -106,7 +106,7 @@ internal class OfficialPortalSession(private val context: Context) {
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
         webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
-                progress = newProgress
+                this@OfficialPortalSession.progress = newProgress
             }
         }
         webViewClient = object : WebViewClient() {
