@@ -19,8 +19,16 @@ private val previews = linkedMapOf(
 @Composable
 internal fun StudentPreviewScreen() {
     var selected by rememberSaveable { mutableStateOf("Attendance") }
+    var showSampleData by rememberSaveable { mutableStateOf(false) }
+    if (!showSampleData) {
+        NativeLoginDesignPreview(onPreviewComplete = { showSampleData = true })
+        return
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("Student", style = MaterialTheme.typography.headlineMedium) }
+        item {
+            Text("Student", style = MaterialTheme.typography.headlineMedium)
+            TextButton(onClick = { showSampleData = false }) { Text("Back to login design preview") }
+        }
         item {
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -44,6 +52,71 @@ internal fun StudentPreviewScreen() {
                     Text(selected, style = MaterialTheme.typography.titleLarge)
                     previews.getValue(selected).forEach { line -> Text(line) }
                 }
+            }
+        }
+    }
+}
+
+
+// Visual-only mock: no editable credentials, authentication, or network requests.
+@Composable
+private fun NativeLoginDesignPreview(onPreviewComplete: () -> Unit) {
+    var passwordStage by rememberSaveable { mutableStateOf(false) }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Text("Student login", style = MaterialTheme.typography.headlineMedium)
+            Text("Design preview · Demo only", style = MaterialTheme.typography.labelLarge)
+            Text("No account sign-in. All displayed values are fictional and stay on this screen.")
+        }
+        item {
+            ElevatedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("Step ${if (passwordStage) "2 of 2" else "1 of 2"}",
+                        style = MaterialTheme.typography.labelMedium)
+                    OutlinedTextField(
+                        value = "DEMO-STUDENT",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("User ID (sample)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (passwordStage) {
+                        OutlinedTextField(
+                            value = "••••••••",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Password (sample)") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(onClick = onPreviewComplete, modifier = Modifier.fillMaxWidth()) {
+                            Text("Preview student dashboard")
+                        }
+                        TextButton(onClick = { passwordStage = false }) { Text("Back") }
+                    } else {
+                        Text("CAPTCHA placeholder — visual sample only",
+                            style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(
+                            value = "DEMO-CODE",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("CAPTCHA (sample)") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = { passwordStage = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Preview password screen") }
+                    }
+                }
+            }
+        }
+        item {
+            OutlinedButton(onClick = onPreviewComplete, modifier = Modifier.fillMaxWidth()) {
+                Text("Explore sample dashboard")
             }
         }
     }
