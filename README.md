@@ -1,4 +1,4 @@
-# JUET Student Portal — Native Android App
+# JUET Student Portal
 
 A native Android app that embeds the official JUET Student Portal for live, user-initiated testing, alongside public university information and academic PDF resources.
 
