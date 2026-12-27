@@ -6,7 +6,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 private val previews = linkedMapOf(
@@ -19,29 +18,9 @@ private val previews = linkedMapOf(
 
 @Composable
 internal fun StudentPreviewScreen() {
-    var showPortal by rememberSaveable { mutableStateOf(true) }
     var selected by rememberSaveable { mutableStateOf("Attendance") }
-    if (showPortal) {
-        val context = LocalContext.current
-        val session = remember(context) { OfficialPortalSession(context) }
-        DisposableEffect(session) { onDispose { session.close() } }
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                TextButton(onClick = { showPortal = false }) { Text("Preview sample data") }
-            }
-            Box(Modifier.fillMaxWidth().weight(1f)) {
-                OfficialPortalScreen(session, JuetPortalPage.Portal, onBack = { showPortal = false })
-            }
-        }
-        return
-    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Text("Student", style = MaterialTheme.typography.headlineMedium)
-            Button(onClick = { showPortal = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Open official JUET login")
-            }
-        }
+        item { Text("Student", style = MaterialTheme.typography.headlineMedium) }
         item {
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
