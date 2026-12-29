@@ -6,12 +6,11 @@ A native Android app that embeds the official JUET Student Portal for live, user
 
 ## Features in this prototype
 
-- Dashboard with overview cards and timetable preview
-- Subject-wise attendance screen
-- Semester results and sample grades
-- Weekly timetable
-- Notices screen
-- Live official student portal WebView with JavaScript, DOM storage, navigation history and reload
+- Dashboard and official JUET resources
+- One-tap Attendance and Results in the same in-app portal session
+- Official JUET login and CAPTCHA, without a separate native password form
+- Back, reload, open in browser, and loading/error feedback
+- Public notices and timetable resources
 
 ## Tech stack
 
