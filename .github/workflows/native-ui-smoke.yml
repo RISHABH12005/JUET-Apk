@@ -30,11 +30,13 @@ jobs:
           sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
           test -x "$sdkmanager_path"
           avdmanager_path="$(dirname "$sdkmanager_path")/avdmanager"
-          "$sdkmanager_path" --install 'emulator' 'system-images;android-35;google_apis;x86_64'
+          "$sdkmanager_path" --install 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
           printf 'no\n' | "$avdmanager_path" create avd -n juet-ui -k 'system-images;android-35;google_apis;x86_64' --device pixel_2 --force
       - name: Boot disposable emulator and execute instrumented checks
         run: |
           set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          test -x "$ANDROID_HOME/platform-tools/adb"
           mkdir -p native-ui-results
           "$ANDROID_HOME/emulator/emulator" -avd juet-ui -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -accel on -gpu swiftshader >native-ui-results/emulator.log 2>&1 &
           emulator_pid=$!
