@@ -2,7 +2,7 @@ package `in`.juet.studentportal
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.SystemClock
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.core.content.edit
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
@@ -64,8 +65,10 @@ internal fun UniversityUpdatesScreen() {
                     val full = checked == UpdateSource.entries.size
                     updates = merged
                     if (full) lastSync = System.currentTimeMillis()
-                    if (updates.isNotEmpty()) prefs.edit().putString("updates_v2", encodeUpdates(updates))
-                        .putLong("updated_at_v2", lastSync).apply()
+                    if (updates.isNotEmpty()) prefs.edit {
+                        putString("updates_v2", encodeUpdates(updates))
+                        putLong("updated_at_v2", lastSync)
+                    }
                     status = when {
                         full -> "All official sources checked just now."
                         checked > 0 -> "$checked of ${UpdateSource.entries.size} sources checked. Other entries are from ${if (mirror != null) "the GitHub snapshot" else "saved data"}."
@@ -82,7 +85,7 @@ internal fun UniversityUpdatesScreen() {
     val visible = visibleUpdates(updates, selected, search)
     fun open(url: String) {
         if (!officialUrl(url)) return
-        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        try { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
         catch (_: ActivityNotFoundException) { error = "No browser is available to open the source." }
     }
     LazyColumn(Modifier.fillMaxSize().testTag("updates-list"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

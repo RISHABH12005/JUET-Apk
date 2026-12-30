@@ -29,12 +29,19 @@ jobs:
           gradle-version: "8.11.1"
       - name: Test public information parser
         run: python3 -m unittest discover -s tests -v
-      - name: Test and build debug APK
-        run: gradle --no-daemon testDebugUnitTest assembleDebug
+      - name: Test, lint and build debug APK
+        run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
           name: juet-student-portal-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Preserve lint report
+        uses: actions/upload-artifact@v7
+        with:
+          name: juet-android-lint-report
+          path: app/build/reports/lint-results-debug.html
           if-no-files-found: error
           retention-days: 14

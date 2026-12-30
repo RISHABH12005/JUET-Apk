@@ -2,6 +2,7 @@ package `in`.juet.studentportal
 
 import android.content.Context
 import android.content.Intent
+import androidx.core.net.toUri
 import android.net.Uri
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -71,7 +72,7 @@ internal class OfficialPortalSession(private val context: Context) {
         if (readyToReload(currentUrl)) view.reload() else view.loadUrl(PORTAL_URL)
     }
 
-    private fun readyToReload(url: String?): Boolean = url?.let { isPortal(Uri.parse(it)) } == true
+    private fun readyToReload(url: String?): Boolean = url?.let { isPortal(it.toUri()) } == true
 
     private fun beginLoad() {
         ready = false
@@ -113,7 +114,7 @@ internal class OfficialPortalSession(private val context: Context) {
     }
 
     fun openInBrowser() {
-        openExternal(Uri.parse(PORTAL_URL))
+        openExternal(PORTAL_URL.toUri())
     }
 
     fun close() {

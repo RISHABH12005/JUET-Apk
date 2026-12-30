@@ -2,7 +2,7 @@ package `in`.juet.studentportal
 
 import androidx.compose.foundation.layout.*
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,7 +42,7 @@ internal fun StudentPreviewScreen() {
                         Text("Official student portal", style = MaterialTheme.typography.titleLarge)
                         Text("Use the official university website to sign in when available. This app does not collect your portal credentials.")
                         Button(onClick = {
-                            linkError = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://studentportal.juet.ac.in/studentportal/#/"))) }.isFailure
+                            linkError = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, "https://studentportal.juet.ac.in/studentportal/#/".toUri())) }.isFailure
                         }, modifier = Modifier.fillMaxWidth()) { Text("Open official portal") }
                         if (linkError) Text("No browser is available.", color = MaterialTheme.colorScheme.error)
                     }

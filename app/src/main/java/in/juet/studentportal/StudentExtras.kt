@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.core.content.edit
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
@@ -31,7 +32,7 @@ internal fun JobAlertsScreen(sharedText: String?, onHandled: () -> Unit, suggest
     var status by remember { mutableStateOf<String?>(null) }
     fun update(next: List<String>) {
         posts = next.take(100)
-        prefs.edit().putString("posts", JSONArray(posts).toString()).apply()
+        prefs.edit { putString("posts", JSONArray(posts).toString()) }
     }
     LazyColumn(Modifier.fillMaxSize().testTag("job-alerts-list"), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {

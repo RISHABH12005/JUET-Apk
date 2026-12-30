@@ -2,7 +2,7 @@ package `in`.juet.studentportal
 
 import android.os.Bundle
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -337,7 +337,7 @@ private fun OfficialRecordNotice(title: String, message: String) {
                 Text("Official records only", color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(message, color = Muted, style = MaterialTheme.typography.bodyMedium)
                 Button(
-                    onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portalUrl))) },
+                    onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, portalUrl.toUri())) },
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
@@ -370,13 +370,13 @@ private fun WebsiteInfoScreen(vm: PortalViewModel) {
                 }
             }
         }
-        item { ResourceLinkCard("Announcements & results", "Exam results, fee/registration notices, hostel notices and internships", "https://www.juet.ac.in/jaypee/announcement") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
-        item { ResourceLinkCard("Academic calendar", "Semester schedule, examinations and holidays", "https://www.juet.ac.in/jaypee/Acalendar") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
-        item { ResourceLinkCard("Scholarships", "Published scholarship eligibility and conditions", "https://www.juet.ac.in/jaypee/UniversityScholarship") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
-        item { ResourceLinkCard("Placements & internships", "Placement cell information and career announcements", "https://www.juet.ac.in/jaypee/training-placement-cell") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
-        item { ResourceLinkCard("Faculty and contact directory", "Official faculty details, phone numbers and email", "https://www.juet.ac.in/jaypee/contactus") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
-        item { ResourceLinkCard("Student Web Kiosk", "Open the university student portal (official login)", "https://webkiosk.juet.ac.in/") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
-        item { ResourceLinkCard("JUET home page", "Open the official university website", "https://www.juet.ac.in/") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
+        item { ResourceLinkCard("Announcements & results", "Exam results, fee/registration notices, hostel notices and internships", "https://www.juet.ac.in/jaypee/announcement") { context.startActivity(Intent(Intent.ACTION_VIEW, it.toUri())) } }
+        item { ResourceLinkCard("Academic calendar", "Semester schedule, examinations and holidays", "https://www.juet.ac.in/jaypee/Acalendar") { context.startActivity(Intent(Intent.ACTION_VIEW, it.toUri())) } }
+        item { ResourceLinkCard("Scholarships", "Published scholarship eligibility and conditions", "https://www.juet.ac.in/jaypee/UniversityScholarship") { context.startActivity(Intent(Intent.ACTION_VIEW, it.toUri())) } }
+        item { ResourceLinkCard("Placements & internships", "Placement cell information and career announcements", "https://www.juet.ac.in/jaypee/training-placement-cell") { context.startActivity(Intent(Intent.ACTION_VIEW, it.toUri())) } }
+        item { ResourceLinkCard("Faculty and contact directory", "Official faculty details, phone numbers and email", "https://www.juet.ac.in/jaypee/contactus") { context.startActivity(Intent(Intent.ACTION_VIEW, it.toUri())) } }
+        item { ResourceLinkCard("Student Web Kiosk", "Open the university student portal (official login)", "https://webkiosk.juet.ac.in/") { context.startActivity(Intent(Intent.ACTION_VIEW, it.toUri())) } }
+        item { ResourceLinkCard("JUET home page", "Open the official university website", "https://www.juet.ac.in/") { context.startActivity(Intent(Intent.ACTION_VIEW, it.toUri())) } }
         item {
             OutlinedButton(onClick = { vm.navigate(PortalTab.Notices) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Icon(Icons.Default.Notifications, null)
@@ -514,7 +514,7 @@ private fun PdfAcademicCalendarScreen(vm: PortalViewModel) {
             Text("These dates come from the currently loaded academic-calendar notes. Confirm the latest official PDF/notices in case the university revises the schedule.", Modifier.padding(horizontal = 20.dp), color = Muted, style = MaterialTheme.typography.bodySmall)
         }
         item {
-            ResourceLinkCard("Open official JUET calendar", "Check the university's latest published calendar", "https://www.juet.ac.in/jaypee/Acalendar") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            ResourceLinkCard("Open official JUET calendar", "Check the university's latest published calendar", "https://www.juet.ac.in/jaypee/Acalendar") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
         }
     }
 }
@@ -622,13 +622,13 @@ private fun NoticesScreen() {
             }
             items(noticesSample) { notice ->
                 NoticeCard(notice) { url ->
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
                 }
             }
         } else {
             items(liveNotices) { notice ->
                 NoticeCard(notice) { url ->
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
                 }
             }
         }
@@ -638,17 +638,17 @@ private fun NoticesScreen() {
         item {
             Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), colors = CardDefaults.cardColors(containerColor = CardBg), shape = RoundedCornerShape(18.dp)) {
                 Column {
-                    OfficialLinkRow("Academic calendar", "juet.ac.in/jaypee/Acalendar", "https://www.juet.ac.in/jaypee/Acalendar") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+                    OfficialLinkRow("Academic calendar", "juet.ac.in/jaypee/Acalendar", "https://www.juet.ac.in/jaypee/Acalendar") { context.startActivity(Intent(Intent.ACTION_VIEW, it.toUri())) }
                     HorizontalDivider(color = Color(0xFF26313E))
-                    OfficialLinkRow("Announcements & results", "Latest notices from JUET", "https://www.juet.ac.in/jaypee/Announcement") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+                    OfficialLinkRow("Announcements & results", "Latest notices from JUET", "https://www.juet.ac.in/jaypee/Announcement") { context.startActivity(Intent(Intent.ACTION_VIEW, it.toUri())) }
                     HorizontalDivider(color = Color(0xFF26313E))
-                    OfficialLinkRow("Curriculum", "Programs and course curriculum", "https://www.juet.ac.in/") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+                    OfficialLinkRow("Curriculum", "Programs and course curriculum", "https://www.juet.ac.in/") { context.startActivity(Intent(Intent.ACTION_VIEW, it.toUri())) }
                     HorizontalDivider(color = Color(0xFF26313E))
-                    OfficialLinkRow("Student web kiosk", "webkiosk.juet.ac.in", "https://webkiosk.juet.ac.in/") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+                    OfficialLinkRow("Student web kiosk", "webkiosk.juet.ac.in", "https://webkiosk.juet.ac.in/") { context.startActivity(Intent(Intent.ACTION_VIEW, it.toUri())) }
                     HorizontalDivider(color = Color(0xFF26313E))
-                    OfficialLinkRow("University webmail", "webmail.juet.ac.in", "https://webmail.juet.ac.in/") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+                    OfficialLinkRow("University webmail", "webmail.juet.ac.in", "https://webmail.juet.ac.in/") { context.startActivity(Intent(Intent.ACTION_VIEW, it.toUri())) }
                     HorizontalDivider(color = Color(0xFF26313E))
-                    OfficialLinkRow("Contact JUET", "Phone, email and campus address", "https://www.juet.ac.in/jaypee/contactus") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+                    OfficialLinkRow("Contact JUET", "Phone, email and campus address", "https://www.juet.ac.in/jaypee/contactus") { context.startActivity(Intent(Intent.ACTION_VIEW, it.toUri())) }
                 }
             }
         }
