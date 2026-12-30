@@ -27,8 +27,11 @@ jobs:
           sudo chmod a+rw /dev/kvm
       - name: Prepare official Android API 35 emulator
         run: |
-          sdkmanager --install 'emulator' 'system-images;android-35;google_apis;x86_64'
-          printf 'no\n' | avdmanager create avd -n juet-ui -k 'system-images;android-35;google_apis;x86_64' --device pixel_2 --force
+          sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
+          test -x "$sdkmanager_path"
+          avdmanager_path="$(dirname "$sdkmanager_path")/avdmanager"
+          "$sdkmanager_path" --install 'emulator' 'system-images;android-35;google_apis;x86_64'
+          printf 'no\n' | "$avdmanager_path" create avd -n juet-ui -k 'system-images;android-35;google_apis;x86_64' --device pixel_2 --force
       - name: Boot disposable emulator and execute instrumented checks
         run: |
           set -euo pipefail
