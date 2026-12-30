@@ -1,6 +1,10 @@
 package `in`.juet.studentportal
 
 import androidx.compose.foundation.layout.*
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,10 +22,41 @@ private val previews = linkedMapOf(
 
 @Composable
 internal fun StudentPreviewScreen() {
+    val context = LocalContext.current
+    var showPreview by rememberSaveable { mutableStateOf(false) }
+    var linkError by remember { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf("Attendance") }
     var showSampleData by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = showPreview) {
+        if (showSampleData) showSampleData = false else showPreview = false
+    }
+    if (!showPreview) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Text("Student services", style = MaterialTheme.typography.headlineMedium)
+                Text("The private student portal is not connected to this app. Official services may be unavailable.")
+            }
+            item {
+                ElevatedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Official student portal", style = MaterialTheme.typography.titleLarge)
+                        Text("Use the official university website to sign in when available. This app does not collect your portal credentials.")
+                        Button(onClick = {
+                            linkError = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://studentportal.juet.ac.in/studentportal/#/"))) }.isFailure
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Open official portal") }
+                        if (linkError) Text("No browser is available.", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+            item {
+                OutlinedButton(onClick = { showPreview = true }, modifier = Modifier.fillMaxWidth()) { Text("Explore demo design") }
+                Text("Demo data is fictional. Use Updates for public university notices.")
+            }
+        }
+        return
+    }
     if (!showSampleData) {
-        NativeLoginDesignPreview(onPreviewComplete = { showSampleData = true })
+        NativeLoginDesignPreview(onPreviewComplete = { showSampleData = true }, onExit = { showPreview = false })
         return
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -60,7 +95,7 @@ internal fun StudentPreviewScreen() {
 
 // Visual-only mock: no editable credentials, authentication, or network requests.
 @Composable
-private fun NativeLoginDesignPreview(onPreviewComplete: () -> Unit) {
+private fun NativeLoginDesignPreview(onPreviewComplete: () -> Unit, onExit: () -> Unit) {
     var passwordStage by rememberSaveable { mutableStateOf(false) }
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -68,6 +103,7 @@ private fun NativeLoginDesignPreview(onPreviewComplete: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
+            TextButton(onClick = onExit) { Text("Back to student services") }
             Text("Student login", style = MaterialTheme.typography.headlineMedium)
             Text("Design preview · Demo only", style = MaterialTheme.typography.labelLarge)
             Text("No account sign-in. All displayed values are fictional and stay on this screen.")

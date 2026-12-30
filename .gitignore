@@ -7,3 +7,7 @@ app/build/
 *.iml
 .externalNativeBuild/
 .cxx/
+__pycache__/
+*.pyc
+
+.kotlin/

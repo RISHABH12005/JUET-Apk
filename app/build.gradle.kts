@@ -14,6 +14,7 @@ android {
         targetSdk = 35
         versionCode = 71
         versionName = "1.0.71"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "DEMO_MODE", "true")
         buildConfigField("String", "PUBLIC_INFO_URL", "\"https://raw.githubusercontent.com/RISHABH12005/JUET-Apk/main/juet_public_info.json\"")
     }
@@ -46,5 +47,12 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.google.android.gms:play-services-auth:21.3.0")
     implementation("org.jsoup:jsoup:1.18.3")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+    androidTestImplementation(platform("androidx.compose:compose-bom:2025.01.00"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

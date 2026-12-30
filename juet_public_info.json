@@ -1,116 +1,315 @@
 {
-  "updatedAt": "2026-12-30 17:58 UTC",
+  "schemaVersion": 2,
   "source": "https://www.juet.ac.in/jaypee/Announcement",
   "announcements": [
     {
-      "title": "Controller of Examination",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/faculty/profile/mahesh-kumar"
+      "title": "Supplementary Examination - Odd Semester 2026 (A.Y. 2026-27)",
+      "url": "https://www.juet.ac.in/uploads/JUET-SEOddSem2026.pdf",
+      "category": "Important",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Philosophy of Teaching & Examination",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/jaypee/philosophy-teaching.php"
+      "title": "Result Odd Semester 2026 (A.Y. 2026-27)",
+      "url": "https://www.juet.ac.in/uploads/Result-OddSem2026.pdf",
+      "category": "Important",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Hostel",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/jaypee/Hostel.php"
+      "title": "Ph.D. Registration - Even Semester 2027 (A.Y. 2026-2027)",
+      "url": "https://www.juet.ac.in/uploads/PhDFeeIntimation-ES2027.pdf",
+      "category": "Important",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Academic Calendar",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/jaypee/ACalendar.php"
+      "title": "Fee Intimation & Registration - Even Semester 2027 (A.Y. 2026-2027)",
+      "url": "https://www.juet.ac.in/uploads/FeeIntimation-EvenSemester2027.pdf",
+      "category": "Important",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Announcement",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/jaypee/Announcement.php"
+      "title": "Academic Calendar - Even Semester 2027 (A.Y. 2026-2027)",
+      "url": "https://www.juet.ac.in/uploads/JUET-AcadCalenderEvenSem2027.pdf",
+      "category": "Important",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Fee Structure",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/jaypee/FeeStructure.php"
+      "title": "e-Yantra: Embedded Systems and Robotics Lab",
+      "url": "https://www.juet.ac.in/jaypee/E-YantraRoboticsLab.php",
+      "category": "Announcements",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Placement",
-      "date": "From official JUET public website",
-      "url": "javascript:void(0)"
+      "title": "Fee Payment through QR Code",
+      "url": "https://www.juet.ac.in/uploads/JUET-QRCodePayment.pdf",
+      "category": "Important",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Placement Cell",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/jaypee/training-placement-cell.php"
+      "title": "Academic Calendar - Odd Semester 2026 (A.Y. 2026-2027)",
+      "url": "https://www.juet.ac.in/images/ACOddSem2026-27.pdf",
+      "category": "Important",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Placements Record",
-      "date": "From official JUET public website",
-      "url": "javascript:void(0)"
+      "title": "Result Even Semester 2026",
+      "url": "https://www.juet.ac.in/images/Result-EvenSemester2026.pdf",
+      "category": "Important",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Placement-2026",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/jaypee/Placement2026.php"
+      "title": "Ph.D. Fee Intimation & Registration for Odd Semester 2026-27",
+      "url": "https://www.juet.ac.in/images/FeeIntimationPhD2026.pdf",
+      "category": "Important",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Placement-2025",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/jaypee/Placement2025.php"
+      "title": "Fee Intimation & Registration for Odd Semester 2026-27",
+      "url": "https://www.juet.ac.in/images/FeeIntimationJuly-Dec2026.pdf",
+      "category": "Important",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Placement-2024",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/jaypee/Placement2024.php"
+      "title": "Result - Odd Semester 2025 (A.Y. 2025-26)",
+      "url": "https://www.juet.ac.in/images/Result-OddSemester2025.pdf",
+      "category": "Important",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Placement-2023",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/jaypee/Placement2023.php"
+      "title": "Ph.D. Registration for Even Semester 2026 (A.Y. 2025-26)",
+      "url": "https://www.juet.ac.in/images/PhDRegistrationEvenSem2026.pdf",
+      "category": "Important",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Placement-2022",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/jaypee/Placement2022.php"
+      "title": "Registration for Even Semester 2026 (A.Y. 2025-26)",
+      "url": "https://www.juet.ac.in/images/FeeIntimationEvenSem2025-26.pdf",
+      "category": "Important",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Placement-2021",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/jaypee/Placement2021.php"
+      "title": "Academic Calendar - Even Semester 2026 (A.Y. 2025-2026)",
+      "url": "https://www.juet.ac.in/images/JUET-ACEvenSem2025-26.pdf",
+      "category": "Important",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Placement-2020",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/jaypee/Placement2020.php"
+      "title": "Internship 2026 Batch",
+      "url": "https://www.juet.ac.in/images/Internship2026.pdf",
+      "category": "Announcements",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Last Five Years Placement Records",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/jaypee/PlacementFiveYears.php"
+      "title": "Academic Calendar - Odd Semester 2025 (A.Y. 2025-2026)",
+      "url": "https://www.juet.ac.in/images/JUET-ACOddSem25-26.pdf",
+      "category": "Important",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Placements",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/jaypee/training-placement-cell.php"
+      "title": "Group Personal Accident Policy for Students",
+      "url": "https://www.juet.ac.in/images/StudentInsurancePolicy-2024.pdf",
+      "category": "Announcements",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Scholarships",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in/jaypee/admission.php"
+      "title": "The Tata Imagination Challenge 2023",
+      "url": "https://www.juet.ac.in/images/TaTagroup.pdf",
+      "category": "Events",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Announcement",
-      "date": "From official JUET public website",
-      "url": "https://www.juet.ac.in"
+      "title": "SIEP.E. Bike Challenge 2024 for B.Tech. all Branches (2024 Graduating Batch)",
+      "url": "https://www.juet.ac.in/images/EBike.pdf",
+      "category": "Events",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "AICTE Internship Portal",
-      "date": "From official JUET public website",
-      "url": "https://internship.aicte-india.org/"
+      "title": "Accenture Innovation Challenge 2023",
+      "url": "https://www.juet.ac.in/images/accenturechallenge.pdf",
+      "category": "Events",
+      "section": "announcements",
+      "date": "Official JUET public website"
     },
     {
-      "title": "Academic Calendar",
-      "date": "Academic calendar",
-      "url": "https://www.juet.ac.in"
+      "title": "Eminent Personalities@JUET",
+      "url": "https://www.juet.ac.in/images/EminentPersonality.pdf",
+      "category": "Announcements",
+      "section": "announcements",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Academic Calendar - Even Semester 2027 (A.Y. 2026-2027)",
+      "url": "https://www.juet.ac.in/uploads/JUET-AcadCalenderEvenSem2027.pdf",
+      "category": "Important",
+      "section": "calendar",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Academic Calendar - Odd Semester 2026 (A.Y. 2026-2027)",
+      "url": "https://www.juet.ac.in/images/ACOddSem2026-27.pdf",
+      "category": "Important",
+      "section": "calendar",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Academic Calendar - Even Semester 2026 (A.Y. 2025-2026)",
+      "url": "https://www.juet.ac.in/images/JUET-ACEvenSem2025-26.pdf",
+      "category": "Important",
+      "section": "calendar",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Academic Calendar - Odd Semester 2025 (A.Y. 2025-2026)",
+      "url": "https://www.juet.ac.in/images/JUET-ACOddSem25-26.pdf",
+      "category": "Important",
+      "section": "calendar",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Academic Calendar - Even Semester 2025 (A.Y. 2024-2025)",
+      "url": "https://www.juet.ac.in/images/JUET-ACEvenSem2025.pdf",
+      "category": "Important",
+      "section": "calendar",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Academic Calendar - Odd Semester 2024 (A.Y. 2024-2025)",
+      "url": "https://www.juet.ac.in/images/JUET-ACOddSem2024-25.pdf",
+      "category": "Important",
+      "section": "calendar",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Supplementary Examination - Odd Semester 2026 (A.Y. 2026-27)",
+      "url": "https://www.juet.ac.in/uploads/JUET-SEOddSem2026.pdf",
+      "category": "Important",
+      "section": "home",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Result Odd Semester 2026 (A.Y. 2026-27)",
+      "url": "https://www.juet.ac.in/uploads/Result-OddSem2026.pdf",
+      "category": "Important",
+      "section": "home",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Ph.D. Registration - Even Semester 2027 (A.Y. 2026-2027)",
+      "url": "https://www.juet.ac.in/uploads/PhDFeeIntimation-ES2027.pdf",
+      "category": "Important",
+      "section": "home",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Fee Intimation & Registration - Even Semester 2027 (A.Y. 2026-2027)",
+      "url": "https://www.juet.ac.in/uploads/FeeIntimation-EvenSemester2027.pdf",
+      "category": "Important",
+      "section": "home",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Academic Calendar - Even Semester 2027 (A.Y. 2026-2027)",
+      "url": "https://www.juet.ac.in/uploads/JUET-AcadCalenderEvenSem2027.pdf",
+      "category": "Important",
+      "section": "home",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "e-Yantra: Embedded Systems and Robotics Lab",
+      "url": "https://www.juet.ac.in/jaypee/E-YantraRoboticsLab.php",
+      "category": "Announcements",
+      "section": "home",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Fee Payment through QR Code",
+      "url": "https://www.juet.ac.in/uploads/JUET-QRCodePayment.pdf",
+      "category": "Important",
+      "section": "home",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Academic Calendar - Odd Semester 2026 (A.Y. 2026-2027)",
+      "url": "https://www.juet.ac.in/images/ACOddSem2026-27.pdf",
+      "category": "Important",
+      "section": "home",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Eminent Personalities@JUET",
+      "url": "https://www.juet.ac.in/images/EminentPersonality.pdf",
+      "category": "Announcements",
+      "section": "home",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "e-Yantra Training Program by IIT Bombay",
+      "url": "https://www.juet.ac.in/jaypee/AcademicNews.php",
+      "category": "Events",
+      "section": "home",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "National Workshop on Vedic Mathematics” on 24–25 July 2026",
+      "url": "https://www.juet.ac.in/jaypee/AcademicNews.php",
+      "category": "Events",
+      "section": "home",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Bharat Environment Program - A National Sustainable Campus Mission 2026",
+      "url": "https://www.juet.ac.in/jaypee/AcademicNews.php",
+      "category": "Events",
+      "section": "home",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "The CodeSrijan National Hackathon 2026 – AI for Bharat was successfully organized from 16–18 April 2026.",
+      "url": "https://www.juet.ac.in/jaypee/AcademicNews.php",
+      "category": "Events",
+      "section": "home",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "JUET received Pride of Madhya Pradesh Award from Hon’ble CM Shri Mohan Yadav ji",
+      "url": "https://www.juet.ac.in/jaypee/AcademicNews.php",
+      "category": "Announcements",
+      "section": "home",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Recruitment of Psychological Counsellor",
+      "url": "https://www.juet.ac.in/jaypee/Career.php",
+      "category": "Important",
+      "section": "home",
+      "date": "Official JUET public website"
+    },
+    {
+      "title": "Faculty Recruitment Rolling Advertisement 2026",
+      "url": "https://www.juet.ac.in/jaypee/Career.php",
+      "category": "Important",
+      "section": "home",
+      "date": "Official JUET public website"
     }
-  ]
+  ],
+  "updatedAt": "2026-12-30T19:47:02Z"
 }

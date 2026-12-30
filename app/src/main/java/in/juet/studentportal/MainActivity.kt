@@ -4,8 +4,12 @@ import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,6 +17,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.EventNote
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,9 +55,11 @@ class MainActivity : ComponentActivity() {
     private var sharedJob by mutableStateOf<String?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, true)
-        window.statusBarColor = android.graphics.Color.rgb(11, 16, 22)
-        window.navigationBarColor = android.graphics.Color.rgb(11, 16, 22)
+        val barColor = android.graphics.Color.rgb(11, 16, 22)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(barColor),
+            navigationBarStyle = SystemBarStyle.dark(barColor)
+        )
         if (savedInstanceState == null) receiveShare(intent)
         setContent { PortalTheme { PortalRoot(sharedJob = sharedJob, clearSharedJob = { sharedJob = null }) } }
     }
@@ -88,8 +98,8 @@ enum class PortalTab(val label: String, val icon: ImageVector) {
     Notices("Notices", Icons.Default.Notifications),
     Website("JUET Info", Icons.Default.Language),
     PdfTimetable("S7 PDF", Icons.Default.CalendarMonth),
-    Curriculum("Curriculum", Icons.Default.MenuBook),
-    AcademicCalendar("Calendar PDF", Icons.Default.EventNote),
+    Curriculum("Curriculum", Icons.AutoMirrored.Filled.MenuBook),
+    AcademicCalendar("Calendar PDF", Icons.AutoMirrored.Filled.EventNote),
     Profile("Profile", Icons.Default.Person)
 }
 
@@ -101,18 +111,27 @@ class PortalViewModel : ViewModel() {
 
 private enum class AppSection(val label: String, val icon: ImageVector) {
     Student("Student", Icons.Default.School),
-    Portal("Portal", Icons.Default.Language),
+    Portal("Updates", Icons.Default.Language),
     Gmail("Gmail", Icons.Default.Email),
     Jobs("Job Alerts", Icons.Default.Notifications)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PortalRoot(sharedJob: String?, clearSharedJob: () -> Unit) {
     var section by rememberSaveable { mutableStateOf(AppSection.Student) }
     val mail: MobileGmailState = viewModel()
-    LaunchedEffect(sharedJob) { if (sharedJob != null) section = AppSection.Jobs }
+    LaunchedEffect(sharedJob, mail.pending) { if (sharedJob != null && mail.pending == null) section = AppSection.Jobs }
     Scaffold(
         containerColor = Canvas,
+        topBar = {
+            TopAppBar(title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Image(painterResource(R.drawable.juet_logo_new), contentDescription = "JUET logo", modifier = Modifier.size(36.dp))
+                    Text("JUET", style = MaterialTheme.typography.titleLarge)
+                }
+            })
+        },
         bottomBar = {
             NavigationBar(containerColor = CardBg) {
                 AppSection.entries.forEach { destination ->
@@ -183,7 +202,7 @@ private fun DashboardScreen(vm: PortalViewModel) {
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(15.dp)
                     ) {
-                        Icon(Icons.Default.Login, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("Open official JUET login")
                     }
@@ -504,7 +523,7 @@ private fun PdfAcademicCalendarScreen(vm: PortalViewModel) {
 private fun ResourceLinkCard(title: String, detail: String, url: String, onOpen: (String) -> Unit) {
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), colors = CardDefaults.cardColors(containerColor = CardBg), shape = RoundedCornerShape(16.dp)) {
         Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.OpenInNew, null, tint = Green, modifier = Modifier.size(26.dp))
+            Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = Green, modifier = Modifier.size(26.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, fontWeight = FontWeight.SemiBold, color = Ink)
@@ -700,7 +719,7 @@ private fun ProfileScreen(vm: PortalViewModel) {
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) {
-                        Icon(Icons.Default.Login, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("Sign in on official portal")
                     }

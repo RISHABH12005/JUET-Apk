@@ -1,42 +1,20 @@
 # JUET Student Portal
 
-A native Android app that embeds the official JUET Student Portal for live, user-initiated testing, alongside public university information and academic PDF resources.
+An independent Android student project with public university updates, optional Gmail access and saved job alerts. This is not an official JUET app.
 
-**Status:** Independent student project, not an official JUET app. The Live Portal screen loads the official student portal in an Android WebView; sign-in and private records are handled by the university website. Test only with your own authorized student account.
+## Using the app
 
-## Features in this prototype
+- **Student:** open the official portal in your browser, or explore a clearly labelled demo. The private portal is not connected and live student records are not available in this app.
+- **Updates:** browse, search and filter official announcements, academic calendars and university news. Tap a card to open its official source. The app checks once per minute while the page is open, with a GitHub snapshot or locally saved data if the website is unavailable.
+- **Gmail:** explicitly authorize your university or personal Google account to see recent inbox subjects and senders. No automatic background reading or message sending. See [Gmail setup](GOOGLE_OAUTH_SETUP.md).
+- **Job Alerts:** share or paste a job post, or save a suggested Gmail subject manually. Saved posts are stored locally.
 
-- Dashboard and official JUET resources
-- One-tap Attendance and Results in the same in-app portal session
-- Official JUET login and CAPTCHA, without a separate native password form
-- Back, reload, open in browser, and loading/error feedback
-- Public notices and timetable resources
+The public snapshot is checked by GitHub Actions every five minutes (subject to GitHub scheduling); changes are published only when all public sources have been retrieved. The app displays status when data may be stale.
 
-## Tech stack
+## Build
 
-- Kotlin
-- Jetpack Compose and Material 3
-- MVVM-style ViewModel state
-- Retrofit API interface scaffold
-- Gradle / Android Studio
+Open this project in Android Studio with Android SDK 35 and JDK 17. Sync Gradle, then build the debug APK; it appears in `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Build the APK
+For developer checks: `gradle testDebugUnitTest assembleDebug` and `python3 -m unittest discover -s tests -v`. Use `[skip apk release]` in a QA-only main push commit message to build and test without publishing or removing any releases.
 
-1. Download or clone this repository.
-2. Open the project folder in Android Studio.
-3. Install the Android SDK components requested by Android Studio and sync Gradle.
-4. Choose **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
-5. The debug APK, if compilation succeeds, is created at `app/build/outputs/apk/debug/app-debug.apk`.
-
-## JUET backend integration
-
-The app opens `https://studentportal.juet.ac.in/studentportal/#/` inside a WebView for live portal testing. It also uses a public-information feed generated from the official JUET website and mirrored in `juet_public_info.json`. GitHub Actions attempts to refresh this feed every five minutes, and the Android app checks the feed every minute while the Notices screen is open. Actual freshness depends on the source website and successful sync runs. The feed contains public links and announcements only; it is not an official JUET API.
-
-The official student portal's private backend has not been connected because no authorized API documentation or endpoint has been verified. Attendance, marks, fee balances, registered courses and personal profile data still require an approved university API or backend integration. Request authorization and API documentation from JUET administrators before connecting these records.
-
-## Security
-
-- The Live Portal screen sends sign-in data only to the official portal through its own page; the native app does not scrape credentials from the page.
-- Attendance, marks, fees and profile values are not parsed into native app screens; use the official portal's own views.
-- Do not share credentials or test accounts. Report any portal login or WebView incompatibility before relying on the app.
-- Never embed API secrets in the Android application.
+Do not enter or share university credentials in this app. Gmail access requires Google OAuth registration matching the installed signing certificate and may be restricted by university policy.

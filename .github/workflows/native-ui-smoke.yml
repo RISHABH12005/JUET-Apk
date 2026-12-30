@@ -1,0 +1,59 @@
+name: Native Android UI smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '.github/workflows/native-ui-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  native-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+      - name: Check virtualization availability
+        run: |
+          test -c /dev/kvm || { echo 'Hosted runner lacks KVM; native emulator test cannot run.'; exit 1; }
+          sudo chmod a+rw /dev/kvm
+      - name: Prepare official Android API 35 emulator
+        run: |
+          sdkmanager --install 'emulator' 'system-images;android-35;google_apis;x86_64'
+          printf 'no\n' | avdmanager create avd -n juet-ui -k 'system-images;android-35;google_apis;x86_64' --device pixel_2 --force
+      - name: Boot disposable emulator and execute instrumented checks
+        run: |
+          set -euo pipefail
+          mkdir -p native-ui-results
+          "$ANDROID_HOME/emulator/emulator" -avd juet-ui -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -accel on -gpu swiftshader >native-ui-results/emulator.log 2>&1 &
+          emulator_pid=$!
+          trap 'timeout 15 adb exec-out screencap -p >native-ui-results/screen.png || true; adb emu kill || kill "$emulator_pid" || true' EXIT
+          timeout 180 adb wait-for-device
+          for attempt in $(seq 1 90); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; then break; fi
+            kill -0 "$emulator_pid" || exit 1
+            sleep 5
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell input keyevent 82
+          gradle --no-daemon connectedDebugAndroidTest
+      - name: Preserve native test evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: juet-native-ui-smoke-results
+          path: |
+            native-ui-results/
+            app/build/outputs/androidTest-results/connected/
+          if-no-files-found: warn

@@ -10,10 +10,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun JobAlertsScreen(sharedText: String?, onHandled: () -> Unit, suggestions: List<MailRow> = emptyList()) {
     val context = LocalContext.current
@@ -31,7 +33,7 @@ internal fun JobAlertsScreen(sharedText: String?, onHandled: () -> Unit, suggest
         posts = next.take(100)
         prefs.edit().putString("posts", JSONArray(posts).toString()).apply()
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().testTag("job-alerts-list"), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("Job Alerts", style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(8.dp))
@@ -39,8 +41,8 @@ internal fun JobAlertsScreen(sharedText: String?, onHandled: () -> Unit, suggest
         }
         item {
             OutlinedTextField(value = draft, onValueChange = { draft = it.take(6000); status = null },
-                label = { Text("Job post") }, minLines = 3, maxLines = 6, modifier = Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                label = { Text("Job post") }, minLines = 3, maxLines = 6, modifier = Modifier.fillMaxWidth().testTag("job-post-input"))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(enabled = draft.isNotBlank(), onClick = {
                     val cleaned = draft.trim()
                     if (!posts.contains(cleaned)) {
@@ -61,10 +63,10 @@ internal fun JobAlertsScreen(sharedText: String?, onHandled: () -> Unit, suggest
                     Column(Modifier.padding(14.dp)) {
                         Text(result.subject)
                         Text(result.from, style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = {
+                        TextButton(enabled = "${result.subject}\n${result.from}" !in posts, onClick = {
                             val entry = "${result.subject}\n${result.from}"
                             if (entry !in posts) update(listOf(entry) + posts)
-                        }) { Text("Save alert") }
+                        }) { Text(if ("${result.subject}\n${result.from}" in posts) "Saved" else "Save alert") }
                     }
                 }
             }

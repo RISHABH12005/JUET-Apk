@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -129,6 +130,7 @@ internal class MobileGmailState : ViewModel() {
     private class WrongMailbox : Exception()
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GmailConnectScreen(mail: MobileGmailState) {
     val context = LocalContext.current
@@ -179,18 +181,20 @@ internal fun GmailConnectScreen(mail: MobileGmailState) {
         }.onFailure { mail.finish("Could not open Android’s Google account chooser.") }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize().testTag("gmail-list"), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Text("Gmail", style = MaterialTheme.typography.headlineMedium)
             Text("Connect two accounts through Google. Refresh reads recent inbox subjects only; there is no background sync in this build.")
+            Text("Google authorization and a registered APK signing certificate are required.", style = MaterialTheme.typography.bodySmall)
+            mail.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         }
         listOf("University Gmail", "Personal Gmail").forEachIndexed { slot, title ->
             item {
-                ElevatedCard(Modifier.fillMaxWidth()) {
+                ElevatedCard(Modifier.fillMaxWidth().testTag("gmail-account-$slot")) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(title, style = MaterialTheme.typography.titleLarge)
                         Text(mail.accounts[slot] ?: "Not connected")
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { authorize(slot) }, enabled = mail.pending == null) {
                                 Text(if (mail.accounts[slot] == null) "Connect with Google" else "Refresh")
                             }
@@ -207,6 +211,6 @@ internal fun GmailConnectScreen(mail: MobileGmailState) {
                 }
             }
         }
-        mail.notice?.let { message -> item { Text(message) } }
+
     }
 }
