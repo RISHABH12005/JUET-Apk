@@ -6,6 +6,7 @@ on:
     paths:
       - 'app/**'
       - '.github/workflows/native-ui-smoke.yml'
+      - 'scripts/native_ui_capture.py'
 permissions:
   contents: read
 jobs:
@@ -58,6 +59,7 @@ jobs:
           adb shell settings put global animator_duration_scale 0
           adb shell input keyevent 82
           gradle --no-daemon connectedDebugAndroidTest
+          python3 scripts/native_ui_capture.py
       - name: Preserve native test evidence
         if: always()
         uses: actions/upload-artifact@v7
