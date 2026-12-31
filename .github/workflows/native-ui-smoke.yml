@@ -12,7 +12,19 @@ permissions:
 jobs:
   native-test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {android: "12", image: "31", api: "31"}
+          - {android: "12L", image: "32", api: "32"}
+          - {android: "13", image: "33", api: "33"}
+          - {android: "14", image: "34", api: "34"}
+          - {android: "15", image: "35", api: "35"}
+          - {android: "16", image: "36", api: "36"}
+          - {android: "17", image: "37.0", api: "37"}
+    name: Android ${{ matrix.android }} (API ${{ matrix.api }})
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -26,7 +38,9 @@ jobs:
         run: |
           test -c /dev/kvm || { echo 'Hosted runner lacks KVM; native emulator test cannot run.'; exit 1; }
           sudo chmod a+rw /dev/kvm
-      - name: Prepare official Android API 35 emulator
+      - name: Prepare official Android emulator
+        env:
+          SYSTEM_IMAGE: system-images;android-${{ matrix.image }};google_apis;x86_64
         run: |
           export ANDROID_AVD_HOME="$RUNNER_TEMP/juet-avd"
           mkdir -p "$ANDROID_AVD_HOME"
@@ -34,11 +48,13 @@ jobs:
           sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
           test -x "$sdkmanager_path"
           avdmanager_path="$(dirname "$sdkmanager_path")/avdmanager"
-          "$sdkmanager_path" --install 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
-          printf 'no\n' | "$avdmanager_path" create avd -n juet-ui -k 'system-images;android-35;google_apis;x86_64' --device pixel_2 --path "$ANDROID_AVD_HOME/juet-ui.avd" --force
+          "$sdkmanager_path" --install 'platform-tools' 'emulator' "$SYSTEM_IMAGE"
+          printf 'no\n' | "$avdmanager_path" create avd -n juet-ui -k "$SYSTEM_IMAGE" --device pixel_2 --path "$ANDROID_AVD_HOME/juet-ui.avd" --force
           test -f "$ANDROID_AVD_HOME/juet-ui.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx juet-ui
       - name: Boot disposable emulator and execute instrumented checks
+        env:
+          EXPECTED_API: ${{ matrix.api }}
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
@@ -54,6 +70,10 @@ jobs:
             sleep 5
           done
           test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
+          actual_api="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+          actual_release="$(adb shell getprop ro.build.version.release | tr -d '\r')"
+          printf 'Expected API %s; actual API %s, release %s\n' "$EXPECTED_API" "$actual_api" "$actual_release" | tee native-ui-results/android-version.txt
+          test "$actual_api" = "$EXPECTED_API"
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
@@ -64,7 +84,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: juet-native-ui-smoke-results
+          name: juet-native-ui-smoke-api-${{ matrix.api }}
           path: |
             native-ui-results/
             app/build/outputs/androidTest-results/connected/
