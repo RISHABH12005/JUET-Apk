@@ -108,7 +108,7 @@ jobs:
           mkdir -p native-ui-results
           adb start-server
           extra_args=()
-          if [ "$EXPECTED_API" = 37 ]; then extra_args=(-partition-size 6144); fi
+          if [ "$EXPECTED_API" = 37 ]; then extra_args=(-partition-size 6144 -memory 4096); fi
           "$ANDROID_HOME/emulator/emulator" -avd juet-ui "${extra_args[@]}" -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -accel on -gpu swiftshader >native-ui-results/emulator.log 2>&1 &
           emulator_pid=$!
           trap 'if adb get-state 2>/dev/null | grep -qx device; then timeout 15 adb exec-out screencap -p >native-ui-results/screen.png || true; adb emu kill || true; fi; kill "$emulator_pid" 2>/dev/null || true' EXIT
@@ -123,6 +123,26 @@ jobs:
           printf 'Expected API %s; actual API %s, release %s\n' "$EXPECTED_API" "$actual_api" "$actual_release" | tee native-ui-results/android-version.txt
           test "$actual_api" = "$EXPECTED_API"
           adb shell df -k /data | tee native-ui-results/data-space.txt
+          # Boot-completed alone can arrive while system_server services are
+          # unavailable/restarting on Android 17. Require actual settings and
+          # package-manager readiness, not a blind sleep or a skipped test.
+          ready=0
+          for attempt in $(seq 1 60); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ] &&
+               adb shell service check settings 2>/dev/null | grep -q 'Service settings: found' &&
+               adb shell cmd package list packages android 2>/dev/null | grep -q '^package:android'; then
+              ready=1
+              break
+            fi
+            sleep 3
+          done
+          if [ "$ready" != 1 ]; then
+            adb shell service list >native-ui-results/boot-services.txt 2>&1 || true
+            adb logcat -d -t 1000 >native-ui-results/boot-logcat.txt 2>&1 || true
+            echo 'Android system services did not become ready.'
+            exit 1
+          fi
+          adb shell service check settings
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
