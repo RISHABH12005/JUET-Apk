@@ -58,7 +58,7 @@ jobs:
           - {android: "14", image: "34", api: "34"}
           - {android: "15", image: "35", api: "35"}
           - {android: "16", image: "36", api: "36"}
-          - {android: "17", image: "37.2", api: "37"}
+          - {android: "17", image: "37.2", api: "37", flavor: "google_apis_playstore", device: "pixel_6"}
     name: Android ${{ matrix.android }} (API ${{ matrix.api }})
     steps:
       - uses: actions/checkout@v6
@@ -79,7 +79,8 @@ jobs:
           sudo chmod a+rw /dev/kvm
       - name: Prepare official Android emulator
         env:
-          SYSTEM_IMAGE: system-images;android-${{ matrix.image }};google_apis;x86_64
+          SYSTEM_IMAGE: system-images;android-${{ matrix.image }};${{ matrix.flavor || 'google_apis' }};x86_64
+          AVD_DEVICE: ${{ matrix.device || 'pixel_2' }}
           EXPECTED_API: ${{ matrix.api }}
         run: |
           export ANDROID_AVD_HOME="$RUNNER_TEMP/juet-avd"
@@ -89,13 +90,13 @@ jobs:
           test -x "$sdkmanager_path"
           avdmanager_path="$(dirname "$sdkmanager_path")/avdmanager"
           "$sdkmanager_path" --install 'platform-tools' 'emulator' "$SYSTEM_IMAGE"
-          printf 'no\n' | "$avdmanager_path" create avd -n juet-ui -k "$SYSTEM_IMAGE" --device pixel_2 --path "$ANDROID_AVD_HOME/juet-ui.avd" --force
+          printf 'no\n' | "$avdmanager_path" create avd -n juet-ui -k "$SYSTEM_IMAGE" --device "$AVD_DEVICE" --path "$ANDROID_AVD_HOME/juet-ui.avd" --force
           test -f "$ANDROID_AVD_HOME/juet-ui.ini"
           # API 37 Google APIs image exhausts the old Pixel 2 default data
           # partition during boot. Resize only the disposable API 37 AVD.
           if [ "$EXPECTED_API" = 37 ]; then
             sed -i '/^disk.dataPartition.size=/d' "$ANDROID_AVD_HOME/juet-ui.avd/config.ini"
-            printf 'disk.dataPartition.size=6G\n' >> "$ANDROID_AVD_HOME/juet-ui.avd/config.ini"
+            printf 'disk.dataPartition.size=8G\n' >> "$ANDROID_AVD_HOME/juet-ui.avd/config.ini"
           fi
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx juet-ui
       - name: Boot disposable emulator and execute instrumented checks
@@ -108,7 +109,7 @@ jobs:
           mkdir -p native-ui-results
           adb start-server
           extra_args=()
-          if [ "$EXPECTED_API" = 37 ]; then extra_args=(-partition-size 6144 -memory 4096); fi
+          if [ "$EXPECTED_API" = 37 ]; then extra_args=(-partition-size 8192 -memory 4096); fi
           "$ANDROID_HOME/emulator/emulator" -avd juet-ui "${extra_args[@]}" -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -accel on -gpu swiftshader >native-ui-results/emulator.log 2>&1 &
           emulator_pid=$!
           trap 'rc=$?; if adb get-state 2>/dev/null | grep -qx device; then if [ "$rc" != 0 ]; then timeout 15 adb logcat -d -t 1500 >native-ui-results/failure-logcat.txt 2>&1 || true; fi; timeout 15 adb exec-out screencap -p >native-ui-results/screen.png || true; adb emu kill || true; fi; kill "$emulator_pid" 2>/dev/null || true' EXIT
@@ -142,14 +143,31 @@ jobs:
             echo 'Android system services did not become ready.'
             exit 1
           fi
+          # Android 17's Google APIs image hit a system PackageManagerInternal
+          # null pointer. Try the official Play Store build on a newer device
+          # profile and require sustained package/settings service readiness.
+          if [ "$EXPECTED_API" = 37 ]; then
+            stable=0
+            for attempt in $(seq 1 60); do
+              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ] &&
+                 adb shell service check settings 2>/dev/null | grep -q 'Service settings: found' &&
+                 adb shell cmd package list packages android 2>/dev/null | grep -q '^package:android'; then
+                stable=$((stable+1))
+                if [ "$stable" = 12 ]; then break; fi
+              else
+                stable=0
+              fi
+              sleep 5
+            done
+            test "$stable" = 12
+          fi
           adb shell service check settings
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
           adb shell input keyevent 82
-          # The API 37.0 image restarted its package service between the
-          # two installs. Use the current stable Android 17 image, and retry
-          # only transient service failures while retaining full evidence.
+          # Retry only observed transient platform service failures, with
+          # exact app/test package installation and all checks still required.
           install_apk() {
             local attempt
             for attempt in 1 2 3; do
@@ -157,9 +175,9 @@ jobs:
                 return 0
               fi
               if [ "$EXPECTED_API" != 37 ] || [ "$attempt" = 3 ]; then return 1; fi
-              if ! tail -6 native-ui-results/install.txt | grep -Eiq 'Broken pipe|service package|device offline'; then return 1; fi
+              if ! tail -60 native-ui-results/install.txt | grep -Eiq 'Broken pipe|service package|device offline|PackageManagerInternal.freeStorage'; then return 1; fi
               echo "Transient Android 17 package service failure; waiting before retry $((attempt+1))"
-              sleep 10
+              sleep 30
               for _ in $(seq 1 20); do
                 if adb shell cmd package list packages android 2>/dev/null | grep -q '^package:android'; then break; fi
                 sleep 3
