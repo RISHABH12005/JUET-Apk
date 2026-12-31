@@ -58,7 +58,7 @@ jobs:
           - {android: "14", image: "34", api: "34"}
           - {android: "15", image: "35", api: "35"}
           - {android: "16", image: "36", api: "36"}
-          - {android: "17", image: "37.0", api: "37"}
+          - {android: "17", image: "37.2", api: "37"}
     name: Android ${{ matrix.android }} (API ${{ matrix.api }})
     steps:
       - uses: actions/checkout@v6
@@ -111,7 +111,7 @@ jobs:
           if [ "$EXPECTED_API" = 37 ]; then extra_args=(-partition-size 6144 -memory 4096); fi
           "$ANDROID_HOME/emulator/emulator" -avd juet-ui "${extra_args[@]}" -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -accel on -gpu swiftshader >native-ui-results/emulator.log 2>&1 &
           emulator_pid=$!
-          trap 'if adb get-state 2>/dev/null | grep -qx device; then timeout 15 adb exec-out screencap -p >native-ui-results/screen.png || true; adb emu kill || true; fi; kill "$emulator_pid" 2>/dev/null || true' EXIT
+          trap 'rc=$?; if adb get-state 2>/dev/null | grep -qx device; then if [ "$rc" != 0 ]; then timeout 15 adb logcat -d -t 1500 >native-ui-results/failure-logcat.txt 2>&1 || true; fi; timeout 15 adb exec-out screencap -p >native-ui-results/screen.png || true; adb emu kill || true; fi; kill "$emulator_pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 90); do
             if ! kill -0 "$emulator_pid"; then cat native-ui-results/emulator.log; exit 1; fi
             if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r" || true)" = 1 ]; then break; fi
@@ -147,8 +147,31 @@ jobs:
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
           adb shell input keyevent 82
-          adb install -r candidate/juet.apk
-          adb install -r -t candidate/juet-test.apk
+          # The API 37.0 image restarted its package service between the
+          # two installs. Use the current stable Android 17 image, and retry
+          # only transient service failures while retaining full evidence.
+          install_apk() {
+            local attempt
+            for attempt in 1 2 3; do
+              if adb install "$@" 2>&1 | tee -a native-ui-results/install.txt; then
+                return 0
+              fi
+              if [ "$EXPECTED_API" != 37 ] || [ "$attempt" = 3 ]; then return 1; fi
+              if ! tail -6 native-ui-results/install.txt | grep -Eiq 'Broken pipe|service package|device offline'; then return 1; fi
+              echo "Transient Android 17 package service failure; waiting before retry $((attempt+1))"
+              sleep 10
+              for _ in $(seq 1 20); do
+                if adb shell cmd package list packages android 2>/dev/null | grep -q '^package:android'; then break; fi
+                sleep 3
+              done
+            done
+            return 1
+          }
+          install_apk -r candidate/juet.apk
+          install_apk -r -t candidate/juet-test.apk
+          adb shell pm path in.juet.studentportal | grep -q '^package:'
+          adb shell pm path in.juet.studentportal.test | grep -q '^package:'
+
           adb shell am instrument -w -r in.juet.studentportal.test/androidx.test.runner.AndroidJUnitRunner | tee native-ui-results/instrumentation.txt
           grep -Eq 'OK \(3 tests\)' native-ui-results/instrumentation.txt
           ! grep -Eiq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' native-ui-results/instrumentation.txt
