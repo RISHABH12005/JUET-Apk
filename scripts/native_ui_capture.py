@@ -91,6 +91,8 @@ def check_updates(tree, name):
         except (subprocess.SubprocessError, ET.ParseError):
             pass
         time.sleep(1)
+    else:
+        raise AssertionError(f"{name}: live source check did not reach a result; last labels: {statuses[:15]}")
     print(f"{name} actual feed status: {statuses[:15]}", flush=True)
     return tree
 
@@ -102,6 +104,7 @@ def exercise(size):
     tree = wait_label("University updates")
     tree = check_updates(tree, f"updates-{size}")
     capture(tree, f"updates-{size}")
+    full_live = any("All official sources checked" in value for value in labels(tree))
     tap_tab(tree, "Gmail")
     tree = wait_label("University Gmail")
     assert "Not connected" in labels(tree), "Disposable device must not be signed into Gmail"
@@ -111,6 +114,7 @@ def exercise(size):
     capture(tree, f"jobs-{size}")
     tap_tab(tree, "Student")
     capture(wait_label("Student services"), f"return-{size}")
+    return full_live
 
 
 def main():
@@ -121,10 +125,11 @@ def main():
     OUTPUT.mkdir(exist_ok=True)
     adb("install", "-r", str(APK), timeout=120)
     try:
-        exercise("default")
+        default_live = exercise("default")
         adb("shell", "wm", "size", "720x1280")
         adb("shell", "wm", "density", "320")
-        exercise("compact")
+        compact_live = exercise("compact")
+        assert default_live or compact_live, "No full live university-source check succeeded on this emulator; do not mark API verification passed."
     finally:
         adb("shell", "wm", "size", "reset", check=False)
         adb("shell", "wm", "density", "reset", check=False)

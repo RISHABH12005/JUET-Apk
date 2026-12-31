@@ -2,7 +2,7 @@ name: Publish Android APK Release
 
 on:
   workflow_run:
-    workflows: ["Android build"]
+    workflows: ["Native Android UI smoke"]
     types: [completed]
     branches: [main]
 
@@ -12,52 +12,59 @@ permissions:
 
 jobs:
   publish-release:
-    # QA-only pushes can build and test without publishing/deleting releases.
+    # Only an explicitly authorized release commit may publish after the exact
+    # candidate passes every native emulator job. Ordinary QA pushes cannot.
     if: >-
       ${{ github.event.workflow_run.conclusion == 'success' &&
           github.event.workflow_run.event == 'push' &&
           github.event.workflow_run.head_repository.full_name == github.repository &&
+          contains(github.event.workflow_run.head_commit.message, '[publish apk release]') &&
           !contains(github.event.workflow_run.head_commit.message, '[skip apk release]') }}
     runs-on: ubuntu-24.04
     steps:
-      - name: Download APK from successful Android build
+      - name: Download exact tested APK candidate
         uses: actions/download-artifact@v7
         with:
-          name: juet-student-portal-debug-apk
-          path: release-assets
+          name: juet-tested-candidate
+          path: candidate
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Rename APK asset
-        run: mv release-assets/app-debug.apk release-assets/juet.apk
-
-      - name: Publish latest APK and remove older releases and tags
+      - name: Verify exact tested build and publish replacement
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+          SOURCE_RUN: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
-          test -s release-assets/juet.apk
-          TAG="v1.0.${RUN_NUMBER}"
-
-          # Publish the new release first, so a failed upload never removes
-          # the currently available release.
-          gh release create "${TAG}" release-assets/juet.apk \
-            --repo "${GITHUB_REPOSITORY}" \
-            --title "JUET APK ${TAG}" \
-            --notes "JUET Student Portal APK ${TAG}. Automatically built from main after a successful Android build."
-
-          # Keep only the newly published release. Delete each older release
-          # and its Git tag, then remove any remaining old tags.
-          while IFS= read -r OLD_TAG; do
-            [ -n "${OLD_TAG}" ] || continue
-            [ "${OLD_TAG}" = "${TAG}" ] && continue
-            gh release delete "${OLD_TAG}" --cleanup-tag --yes --repo "${GITHUB_REPOSITORY}"
-          done < <(gh release list --limit 1000 --repo "${GITHUB_REPOSITORY}" --json tagName --jq '.[].tagName')
-
-          while IFS= read -r REF; do
-            [ -n "${REF}" ] || continue
-            OLD_TAG="${REF#refs/tags/}"
-            [ "${OLD_TAG}" = "${TAG}" ] && continue
-            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${OLD_TAG}"
-          done < <(gh api --paginate "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/" --jq '.[].ref')
+          test "$(cat candidate/commit.txt)" = "$SOURCE_SHA"
+          (cd candidate && sha256sum -c SHA256SUMS)
+          grep -F "versionCode='84' versionName='1.0.84'" candidate/package.txt
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$SOURCE_SHA"
+          # Verify each specific job rather than relying only on workflow conclusion.
+          JOBS="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/jobs?per_page=100")"
+          for NAME in 'Build and verify one APK candidate' 'Android 12 (API 31)' 'Android 12L (API 32)' 'Android 13 (API 33)' 'Android 14 (API 34)' 'Android 15 (API 35)' 'Android 16 (API 36)' 'Android 17 (API 37)'; do
+            test "$(jq --arg name "$NAME" '[.jobs[] | select(.name == $name and .conclusion == "success")] | length' <<<"$JOBS")" = 1
+          done
+          # The independent normal build for the exact commit must also pass.
+          BUILDS="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SOURCE_SHA&event=push&per_page=100")"
+          test "$(jq '[.workflow_runs[] | select(.name == "Android build" and .conclusion == "success")] | length' <<<"$BUILDS")" -ge 1
+          # No unrelated tag cleanup. Publish at the tested commit and verify
+          # the new downloadable file before removing the old release.
+          TAG=v1.0.84
+          EXPECTED="$(sha256sum candidate/juet.apk | cut -d' ' -f1)"
+          gh release create "$TAG" candidate/juet.apk --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
+            --title "JUET APK $TAG" \
+            --notes "APK tested on Android 12, 12L, 13, 14, 15, 16 and 17 emulators. Source: $SOURCE_SHA. SHA-256: $EXPECTED. Debug-signed build; existing installs with a different signing certificate may require uninstalling first. Private student and Gmail sign-in are not verified."
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$SOURCE_SHA"
+          mkdir verified-release
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern juet.apk --dir verified-release
+          test "$(sha256sum verified-release/juet.apk | cut -d' ' -f1)" = "$EXPECTED"
+          test "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = false
+          echo "Verified new public release: $TAG; SHA-256 $EXPECTED"
+          # User requested removing the previous release after replacement.
+          OLD=v1.0.83
+          if gh release view "$OLD" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$OLD" --jq .id)" = 502764590
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$OLD" --jq .object.sha)" = 900b203f43181402b52da547f7d96a6c2fa4d184
+            gh release delete "$OLD" --cleanup-tag --yes --repo "$GITHUB_REPOSITORY"
+          fi

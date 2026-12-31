@@ -7,10 +7,45 @@ on:
       - 'app/**'
       - '.github/workflows/native-ui-smoke.yml'
       - 'scripts/native_ui_capture.py'
+      - '.github/workflows/publish-apk-release.yml'
 permissions:
   contents: read
 jobs:
+  candidate:
+    name: Build and verify one APK candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+      - name: Test and build the exact app and instrumented test APKs
+        run: |
+          python3 -m unittest discover -s tests -v
+          gradle --no-daemon testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+          mkdir candidate
+          cp app/build/outputs/apk/debug/app-debug.apk candidate/juet.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk candidate/juet-test.apk
+          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$build_tools/apksigner" verify --verbose --print-certs candidate/juet.apk
+          "$build_tools/apksigner" verify --verbose --print-certs candidate/juet-test.apk
+          "$build_tools/aapt" dump badging candidate/juet.apk >candidate/package.txt
+          printf '%s\n' "$GITHUB_SHA" >candidate/commit.txt
+          (cd candidate && sha256sum juet.apk juet-test.apk >SHA256SUMS)
+      - name: Preserve exact APK candidates
+        uses: actions/upload-artifact@v7
+        with:
+          name: juet-tested-candidate
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 14
   native-test:
+    needs: candidate
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -27,13 +62,17 @@ jobs:
     name: Android ${{ matrix.android }} (API ${{ matrix.api }})
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-java@v5
+      - name: Download the same APK and test APK for each emulator
+        uses: actions/download-artifact@v7
         with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: '8.11.1'
+          name: juet-tested-candidate
+          path: candidate
+      - name: Verify candidate identity
+        run: |
+          test "$(cat candidate/commit.txt)" = "$GITHUB_SHA"
+          (cd candidate && sha256sum -c SHA256SUMS)
+          mkdir -p app/build/outputs/apk/debug
+          cp candidate/juet.apk app/build/outputs/apk/debug/app-debug.apk
       - name: Check virtualization availability
         run: |
           test -c /dev/kvm || { echo 'Hosted runner lacks KVM; native emulator test cannot run.'; exit 1; }
@@ -41,6 +80,7 @@ jobs:
       - name: Prepare official Android emulator
         env:
           SYSTEM_IMAGE: system-images;android-${{ matrix.image }};google_apis;x86_64
+          EXPECTED_API: ${{ matrix.api }}
         run: |
           export ANDROID_AVD_HOME="$RUNNER_TEMP/juet-avd"
           mkdir -p "$ANDROID_AVD_HOME"
@@ -51,6 +91,12 @@ jobs:
           "$sdkmanager_path" --install 'platform-tools' 'emulator' "$SYSTEM_IMAGE"
           printf 'no\n' | "$avdmanager_path" create avd -n juet-ui -k "$SYSTEM_IMAGE" --device pixel_2 --path "$ANDROID_AVD_HOME/juet-ui.avd" --force
           test -f "$ANDROID_AVD_HOME/juet-ui.ini"
+          # API 37 Google APIs image exhausts the old Pixel 2 default data
+          # partition during boot. Resize only the disposable API 37 AVD.
+          if [ "$EXPECTED_API" = 37 ]; then
+            sed -i '/^disk.dataPartition.size=/d' "$ANDROID_AVD_HOME/juet-ui.avd/config.ini"
+            printf 'disk.dataPartition.size=6G\n' >> "$ANDROID_AVD_HOME/juet-ui.avd/config.ini"
+          fi
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx juet-ui
       - name: Boot disposable emulator and execute instrumented checks
         env:
@@ -61,7 +107,9 @@ jobs:
           test -x "$ANDROID_HOME/platform-tools/adb"
           mkdir -p native-ui-results
           adb start-server
-          "$ANDROID_HOME/emulator/emulator" -avd juet-ui -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -accel on -gpu swiftshader >native-ui-results/emulator.log 2>&1 &
+          extra_args=()
+          if [ "$EXPECTED_API" = 37 ]; then extra_args=(-partition-size 6144); fi
+          "$ANDROID_HOME/emulator/emulator" -avd juet-ui "${extra_args[@]}" -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -accel on -gpu swiftshader >native-ui-results/emulator.log 2>&1 &
           emulator_pid=$!
           trap 'if adb get-state 2>/dev/null | grep -qx device; then timeout 15 adb exec-out screencap -p >native-ui-results/screen.png || true; adb emu kill || true; fi; kill "$emulator_pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 90); do
@@ -74,12 +122,18 @@ jobs:
           actual_release="$(adb shell getprop ro.build.version.release | tr -d '\r')"
           printf 'Expected API %s; actual API %s, release %s\n' "$EXPECTED_API" "$actual_api" "$actual_release" | tee native-ui-results/android-version.txt
           test "$actual_api" = "$EXPECTED_API"
+          adb shell df -k /data | tee native-ui-results/data-space.txt
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
           adb shell input keyevent 82
-          gradle --no-daemon connectedDebugAndroidTest
+          adb install -r candidate/juet.apk
+          adb install -r -t candidate/juet-test.apk
+          adb shell am instrument -w -r in.juet.studentportal.test/androidx.test.runner.AndroidJUnitRunner | tee native-ui-results/instrumentation.txt
+          grep -Eq 'OK \(3 tests\)' native-ui-results/instrumentation.txt
+          ! grep -Eiq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' native-ui-results/instrumentation.txt
           python3 scripts/native_ui_capture.py
+          sha256sum candidate/juet.apk | tee native-ui-results/tested-apk.sha256
       - name: Preserve native test evidence
         if: always()
         uses: actions/upload-artifact@v7
@@ -87,5 +141,4 @@ jobs:
           name: juet-native-ui-smoke-api-${{ matrix.api }}
           path: |
             native-ui-results/
-            app/build/outputs/androidTest-results/connected/
           if-no-files-found: warn
